@@ -407,7 +407,13 @@ function normalizeSpeakerName(name){
 function speakerAverage(name){
  const key=normalizeSpeakerName(name);
  if(!key)return null;
- const ratings=(db.ratings||[]).filter(r=>normalizeSpeakerName(r.name||r.speaker||r.orator)===key);
+ const all=db.ratings||[];
+ let ratings=all.filter(r=>normalizeSpeakerName(r.name||r.speaker||r.orator)===key);
+ // Fallback: confronto dei singoli termini per nomi importati con ordine o spaziatura diversi.
+ if(!ratings.length){
+  const wanted=key.split(' ').filter(Boolean);
+  ratings=all.filter(r=>{const words=normalizeSpeakerName(r.name||r.speaker||r.orator).split(' ').filter(Boolean);return wanted.length>=2&&wanted.every(w=>words.includes(w))&&words.every(w=>wanted.includes(w));});
+ }
  if(!ratings.length)return null;
  const scores=ratings.flatMap(r=>[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>Number.isFinite(v)&&v>0&&v<=5));
  if(!scores.length)return null;
@@ -418,7 +424,7 @@ function ratingBadge(name){
  const result=speakerAverage(name);
  if(!result)return '';
  const stars=Math.round(result.avg);
- return ` <span class="speaker-average" title="Media ${result.avg.toFixed(2).replace('.',',')}/5 su ${result.criteria} criteri compilati in ${result.count} valutazione/i" aria-label="Valutazione media ${result.avg.toFixed(1).replace('.',',')} su 5">${'★'.repeat(stars)}${'☆'.repeat(5-stars)} ${result.avg.toFixed(1).replace('.',',')}/5</span>`;
+ return ` <span class="speaker-average" style="display:inline-block!important;color:#9a6500!important;background:#fff3d8;border:1px solid #e8c878;border-radius:6px;padding:2px 6px;margin:3px 0;font-weight:800;white-space:nowrap" title="Media ${result.avg.toFixed(2).replace('.',',')}/5 su ${result.criteria} criteri in ${result.count} valutazione/i">${'★'.repeat(stars)}${'☆'.repeat(5-stars)} ${result.avg.toFixed(1).replace('.',',')}/5</span>`;
 }
 function renderCalendar(){
   const y=+document.getElementById('yearSelect').value;
