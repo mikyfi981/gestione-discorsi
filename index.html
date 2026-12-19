@@ -68,6 +68,20 @@ excelUnavailable.forEach(n=>{
   if(!db.blocked.some(b=>Number(b.n)===n))db.blocked.push({n,reason:'Segnalato come NON DISPONIBILE nel file Excel'});
 });
 
+// Aggiornamento S-147 dicembre 2026: schemi ritirati dal 1° settembre 2026.
+// La migrazione si applica una sola volta anche ai dati già presenti su Firebase.
+const s147RetiredDec2026=[84,85,87,92,94,97,105,106,109,117,119,120,124,126,139,141,144,145,148,149,151,154,155,157,158,163,164,165,167,168];
+function applyS147Dec2026(){
+  if(db.metaS147Dec2026Applied)return false;
+  if(!Array.isArray(db.blocked))db.blocked=[];
+  s147RetiredDec2026.forEach(n=>{
+    if(!db.blocked.some(b=>Number(b.n)===n))db.blocked.push({n,reason:'S-147 maggio 2026: schema non più in uso dal 1° settembre 2026'});
+  });
+  db.metaS147Dec2026Applied=true;
+  return true;
+}
+applyS147Dec2026();
+
 if(!db.meta2027Imported){
   const existing=new Set(db.entries.map(e=>e.date));
   initial.program2027.forEach(e=>{if(!existing.has(e.date))db.entries.push({...e});});
@@ -97,6 +111,11 @@ function directionFix(e){
 }
 db.history=db.history.map(directionFix);
 db.entries=db.entries.map(directionFix);
+function applyMicheleIdentity(){
+ const me=(db.speakers||[]).find(s=>normText(s.name)==='FINO MICHELE');
+ if(me)me.cong='MARIANO COMENSE OVEST';
+}
+applyMicheleIdentity();
 // Importa una sola volta lo stato Hourglass dai colori del foglio Excel 2027:
 // verde = già registrato; rosso = non ancora registrato.
 if(!db.metaHourglassExcel2027Imported){
@@ -165,8 +184,12 @@ function startCloudSync(user){
      if(!Array.isArray(db.history))db.history=[];
      if(!Array.isArray(db.ratings))db.ratings=[];
      if(!Array.isArray(db.blocked))db.blocked=[];
+     applyMicheleIdentity();
+     const s147Changed=applyS147Dec2026();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
+     if(s147Changed)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
+     applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }
  }).then(()=>{
@@ -287,7 +310,7 @@ const publicTalkContacts = [
 {cong:"Desio",coordinator:"Giorgio Pistillo",phone:"349 1477084",email:"giorgio.pistillo@hotmail.it"},
 {cong:"Giussano",coordinator:"Claudio Rimbano",phone:"333 1906797",email:"clausricci804@gmail.com"},
 {cong:"Mariano Comense Est",coordinator:"Luigi Scorza",phone:"347 1746550",email:"luigiscorza@gmail.com"},
-{cong:"Mariano Comense Ovest",coordinator:"Luca Sergi",phone:"333 8519922",email:"sergi.luca1971@gmail.com"},
+{cong:"Mariano Comense Ovest",coordinator:"Michele Fino",phone:"391 7740716",email:""},
 {cong:"Milano Bicocca",coordinator:"Natale Ranieri",phone:"377 2375264",email:"natale.ranieri@gmail.com"},
 {cong:"Milano Astesani",coordinator:"Flavio Uboldi",phone:"338 6190644",email:"uboldi.flavio@gmail.com"},
 {cong:"Milano Lancetti",coordinator:"Antonio Serra",phone:"338 2512965",email:"21aserra@gmail.com",assistant:"Gabriele Rossi",assistantPhone:"348 8110924",assistantEmail:"gabruzz87@gmail.com"},
@@ -306,7 +329,7 @@ function whatsappUrl(phone){
 function renderContacts(){
  const q=(document.getElementById('contactSearch')?.value||'').trim().toLowerCase();
  const filtered=publicTalkContacts.filter(c=>[c.cong,c.coordinator,c.phone,c.email,c.assistant||'',c.assistantPhone||'',c.assistantEmail||''].join(' ').toLowerCase().includes(q));
- document.getElementById('contactsList').innerHTML=filtered.length?filtered.map(c=>`<div class="panel" style="margin:0"><h3 style="margin:0 0 10px">${esc(c.cong)}</h3><div class="tag green">Coordinatore discorsi pubblici</div><p><b>${esc(c.coordinator)}</b></p><p>Tel. <a href="${whatsappUrl(c.phone)}" target="_blank" rel="noopener">${esc(c.phone)}</a></p><p>Email: <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>${c.assistant?`<hr><div class="tag">Assistente</div><p><b>${esc(c.assistant)}</b></p><p>Tel. <a href="${whatsappUrl(c.assistantPhone)}" target="_blank" rel="noopener">${esc(c.assistantPhone)}</a></p><p>Email: <a href="mailto:${esc(c.assistantEmail)}">${esc(c.assistantEmail)}</a></p>`:''}</div>`).join(''):'<div class="empty">Nessun contatto trovato.</div>';
+ document.getElementById('contactsList').innerHTML=filtered.length?filtered.map(c=>`<div class="panel" style="margin:0"><h3 style="margin:0 0 10px">${esc(c.cong)}</h3><div class="tag green">Coordinatore discorsi pubblici</div><p><b>${esc(c.coordinator)}</b></p><p class="muted">${c.cong==='Mariano Comense Ovest'&&normText(c.coordinator)==='MICHELE FINO'?'Oratore pubblico · Coordinatore dei discorsi pubblici':'Coordinatore dei discorsi pubblici'}</p><p>Tel. <a href="${whatsappUrl(c.phone)}" target="_blank" rel="noopener">${esc(c.phone)}</a></p>${c.email?`<p>Email: <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></p>`:''}${c.assistant?`<hr><div class="tag">Assistente</div><p><b>${esc(c.assistant)}</b></p><p>Tel. <a href="${whatsappUrl(c.assistantPhone)}" target="_blank" rel="noopener">${esc(c.assistantPhone)}</a></p><p>Email: <a href="mailto:${esc(c.assistantEmail)}">${esc(c.assistantEmail)}</a></p>`:''}</div>`).join(''):'<div class="empty">Nessun contatto trovato.</div>';
 
  const grouped={};
  (db.speakers||[]).forEach(sp=>{const cong=sp.cong||'Congregazione non indicata';if(!grouped[cong])grouped[cong]=[];grouped[cong].push(sp);});
@@ -314,7 +337,7 @@ function renderContacts(){
  const rows=groups.map(cong=>{
    const people=grouped[cong].filter(sp=>(sp.name+' '+cong+' '+(publicSpeakerPhones[sp.name]||'')).toLowerCase().includes(q));
    if(!people.length)return '';
-   return `<div class="panel" style="margin:10px 0"><h3 style="margin:0 0 8px">${esc(cong)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${people.map(sp=>{const ph=publicSpeakerPhones[sp.name]||'';return `<div style="padding:8px;border:1px solid var(--line);border-radius:8px"><b>${esc(sp.name)}</b><div class="muted">Oratore pubblico</div>${ph?`<div>Tel. <a href="${whatsappUrl(ph)}" target="_blank" rel="noopener">${esc(ph)}</a></div>`:'<div class="muted">Telefono non riportato</div>'}</div>`}).join('')}</div></div>`;
+   return `<div class="panel" style="margin:10px 0"><h3 style="margin:0 0 8px">${esc(cong)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${people.map(sp=>{const ph=publicSpeakerPhones[sp.name]||'';return `<div style="padding:8px;border:1px solid var(--line);border-radius:8px"><b>${esc(sp.name)}</b><div class="muted">${normText(sp.name)==='FINO MICHELE'?'Oratore pubblico · Coordinatore dei discorsi pubblici':'Oratore pubblico'}</div>${ph?`<div>Tel. <a href="${whatsappUrl(ph)}" target="_blank" rel="noopener">${esc(ph)}</a></div>`:'<div class="muted">Telefono non riportato</div>'}</div>`}).join('')}</div></div>`;
  }).join('');
  document.getElementById('speakerContacts').innerHTML=rows||'<div class="empty">Nessun oratore trovato.</div>';
 }
@@ -384,7 +407,7 @@ function renderCalendar(){
       }
       const outCls=event?'eventday':outgoing?'filled':'';
       const outTalkTitle=e&&e.outTalk?(talk(e.outTalk)?.title||''):'';
-      const outContent=event?`<b>${esc(event)}</b>`:outgoing?`<span class="outmark">USCITA · VERSO ${esc(e.outCong||'CONGREGAZIONE DA INDICARE')}</span><br>${esc(e.outSpeaker)}${e.outTalk?`<br>Discorso n. ${e.outTalk}${outTalkTitle?` – ${esc(outTalkTitle)}`:''}`:''}`:'<span class="muted">Nessuna uscita</span>';
+      const outContent=event?`<b>${esc(event)}</b>`:outgoing?`<span class="outmark">ORATORE IN USCITA</span><br><b>ORATORE:</b> ${esc(e.outSpeaker)}${ratingBadge(e.outSpeaker)}<br><b>CONGREGAZIONE DI DESTINAZIONE:</b> ${esc(e.outCong||'DA INDICARE')}${e.outTalk?`<br><b>NUMERO DISCORSO:</b> ${e.outTalk}<br><b>TEMA:</b> ${esc(outTalkTitle||'Tema non indicato')}`:'<br><b>NUMERO E TEMA:</b> da assegnare'}`:'<span class="muted">Nessuna uscita</span>';
       outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}</div>`;
     }
     out+=`<div class="month"><h3>${months[mo]} ${y}</h3><div class="monthgrid"><section class="calendar-column incoming-column"><div class="dayhead">ENTRATE · SOLO DOMENICA</div>${incomingHtml||'<div class="muted">Nessuna domenica</div>'}</section><section class="calendar-column outgoing-column"><div class="dayhead">USCITE · SABATO E DOMENICA</div>${outgoingHtml||'<div class="muted">Nessun weekend</div>'}</section></div></div>`;
@@ -407,6 +430,8 @@ function newEntry(){clearEditor();switchDirectionTab('out');document.getElementB
 function clearEditor(){editId=null;['eDate','eTime','outName','outCong','inName','inCong'].forEach(id=>document.getElementById(id).value='');['outTalk','inTalk','eEvent'].forEach(id=>document.getElementById(id).value='');filterTalks('out',false);filterTalks('in',false);document.getElementById('validation').innerHTML=''}
 function editEntry(id){let e=db.entries.find(x=>x.id===id);if(!e)return;editId=id;switchDirectionTab(e.outSpeaker?'out':'in');document.getElementById('eDate').value=e.date;document.getElementById('eEvent').value=e.event||'';document.getElementById('eTime').value=e.meetingTime||'';document.getElementById('outName').value=e.outSpeaker||'';document.getElementById('outCong').value=e.outCong||'';document.getElementById('outTalk').value=e.outTalk||'';document.getElementById('inName').value=e.inSpeaker||'';document.getElementById('inCong').value=e.inCong||'';document.getElementById('inTalk').value='';filterTalks('out',false);filterTalks('in',false);document.getElementById('outTalk').value=e.outTalk||'';document.getElementById('inTalk').value=e.inTalk||'';document.getElementById('validation').innerHTML='';document.getElementById('editor').scrollIntoView({behavior:'smooth'})}
 function validateEntry(e){let errors=[],warnings=[];
+  const entryDate=new Date(e.date+'T12:00:00');
+  if(entryDate.getFullYear()===2027&&entryDate.getMonth()<=8&&(+e.outTalk===108||+e.inTalk===108))errors.push('Il discorso pubblico 108 non può essere pronunciato da gennaio a settembre 2027 (S-147 dicembre 2026).');
   const day=new Date(e.date+'T12:00:00').getDay();
   if(e.outSpeaker||e.outTalk){if(day!==6&&day!==0)errors.push('Gli oratori in uscita possono essere programmati solo di sabato o domenica.');}
   if(e.inSpeaker||e.inTalk){if(day!==0)errors.push('Gli oratori in entrata possono essere programmati esclusivamente di domenica.');}
