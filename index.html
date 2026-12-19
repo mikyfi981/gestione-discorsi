@@ -202,15 +202,24 @@ function mergeOfficialSpeakerRoster(){
  const current=Array.isArray(db.speakers)?db.speakers:[];
  const official=Array.isArray(initial.speakers)?initial.speakers:[];
  const normName=name=>String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
- const officialNames=new Set(official.map(s=>normName(s.name)));
- // La rubrica PDF è la fonte autorevole: ricrea le 117 schede ufficiali
- // senza duplicati e conserva soltanto gli oratori aggiunti manualmente.
- const manual=current.filter(s=>s&&s.name&&!officialNames.has(normName(s.name)));
- const restored=official.map(s=>({...s,schemas:Array.isArray(s.schemas)?[...s.schemas]:[]}));
- manual.forEach(s=>{
-  if(!restored.some(x=>normName(x.name)===normName(s.name)))restored.push(s);
+ // Correzione esplicita della scheda duplicata: il record CESANA DIEGO
+ // assegnato erroneamente a Mariano Comense Ovest è FINO MICHELE.
+ current.forEach(record=>{
+  if(normName(record.name)==='CESANA DIEGO'&&normName(record.cong).includes('MARIANO COMENSE OVEST')){
+   record.name='FINO MICHELE';
+   record.cong='MARIANO OVEST';
+  }
  });
- const changed=JSON.stringify(current)!==JSON.stringify(restored);
+ const officialByName=new Map(official.map(s=>[normName(s.name),s]));
+ const restored=official.map(source=>({...source,schemas:Array.isArray(source.schemas)?[...source.schemas]:[]}));
+ const officialNames=new Set(officialByName.keys());
+ // Mantiene gli oratori personalizzati non presenti nel PDF, senza duplicare i nomi ufficiali.
+ current.forEach(record=>{
+  const key=normName(record&&record.name);
+  if(!key||officialNames.has(key))return;
+  if(!restored.some(s=>normName(s.name)===key))restored.push(record);
+ });
+ const changed=JSON.stringify(current)!==JSON.stringify(restored)||!Array.isArray(db.speakers);
  db.speakers=restored;
  return changed;
 }
