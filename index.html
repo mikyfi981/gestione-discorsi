@@ -338,11 +338,8 @@ function startCloudSync(user){
        const rosterChanged=beforeRoster!==JSON.stringify(db.speakers);
        localStorage.setItem('dp_manager_v1',JSON.stringify(db));
        renderAll();
-       if(rosterChanged&&cloudDoc){
-        cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
-         .then(()=>cloudMessage('Cloud: rubrica sincronizzata'))
-         .catch(()=>cloudMessage('Cloud: errore sincronizzazione rubrica'));
-       }
+       // Listener in sola lettura: evita loop di scritture e richieste continue di sincronizzazione.
+       if(rosterChanged)cloudMessage('Cloud: aggiornamento ricevuto');
      }
      cloudMessage('Cloud: sincronizzato');
    },err=>cloudMessage('Cloud: connessione interrotta'));
@@ -604,15 +601,8 @@ function renderBlocked(){document.getElementById('blockedTable').innerHTML=db.bl
 function addSpeaker(){let name=document.getElementById('sName').value.trim(),cong=document.getElementById('sCong').value.trim(),schemas=[...new Set((document.getElementById('sSchemas').value.match(/\d+/g)||[]).map(Number))];if(!name||!cong){alert('Inserisci nome e congregazione.');return}let i=db.speakers.findIndex(s=>s.name.toLowerCase()===name.toLowerCase());let s={name,cong,schemas};if(i>=0)db.speakers[i]=s;else db.speakers.push(s);['sName','sCong','sSchemas'].forEach(id=>document.getElementById(id).value='');save()}
 function removeSpeaker(i){db.speakers.splice(i,1);save()}
 function renderSpeakers(){
- // Garanzia finale lato visualizzazione: la scheda personale non dipende dal roster PDF.
- const finoChanged=ensureFinoSpeakerCard();
- if(finoChanged){
-  localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-  if(cloudReady&&cloudDoc)cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
-   .then(()=>cloudMessage('Cloud: scheda personale sincronizzata'))
-   .catch(()=>cloudMessage('Cloud: errore salvataggio scheda personale'));
- }
- const q=(document.getElementById('speakerSearch')?.value||'').trim().toLocaleLowerCase('it');
+ // La visualizzazione è priva di effetti collaterali: nessun salvataggio Firebase durante il rendering.
+ const q=(document.getElementById('speakerSearch')?.value||'').trim().toLocaleLowerCase('it');(document.getElementById('speakerSearch')?.value||'').trim().toLocaleLowerCase('it');
  const filtered=db.speakers.map((s,i)=>({...s,_index:i})).filter(s=>(s.name+' '+s.cong).toLocaleLowerCase('it').includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'it'));
  document.getElementById('speakerTable').innerHTML=filtered.length?`<table><tr><th>Oratore</th><th>Congregazione</th><th>Schemi autorizzati</th><th>Media valutazioni</th><th></th></tr>${filtered.map(s=>{const avg=speakerAverage(s.name);return `<tr><td>${esc(s.name)}</td><td>${esc(s.cong)}</td><td>${esc(s.schemas.join(', ')||'Da completare')}</td><td>${avg?`<span class="speaker-average">${'★'.repeat(Math.round(avg.avg))}${'☆'.repeat(5-Math.round(avg.avg))} ${avg.avg.toFixed(1).replace('.',',')}/5</span><div class="muted">${avg.count} valutazioni</div>`:'<span class="muted">Nessuna recensione</span>'}</td><td><button class="btn danger" onclick="removeSpeaker(${s._index})">Rimuovi</button></td></tr>`}).join('')}</table>`:('<div class="empty">'+(q?'Nessun oratore corrisponde alla ricerca.':'Rubrica oratori vuota: aggiungi gli oratori consultando il PDF.')+'</div>');
  document.getElementById('congList').innerHTML=db.congregations.map(c=>`<span class="tag">${esc(c)}</span>`).join('');
