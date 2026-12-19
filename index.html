@@ -198,11 +198,26 @@ function applyExcelOutgoingDestinations(){
 }
 applyExcelOutgoingDestinations();
 reconcileProgram2027FromExcel();
+function mergeOfficialSpeakerRoster(){
+ let changed=false;
+ if(!Array.isArray(db.speakers))db.speakers=[];
+ const key=name=>String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+ const present=new Set(db.speakers.map(s=>key(s.name)).filter(Boolean));
+ (initial.speakers||[]).forEach(source=>{
+  const k=key(source.name);
+  if(!k||present.has(k))return;
+  db.speakers.push({...source,schemas:Array.isArray(source.schemas)?[...source.schemas]:[]});
+  present.add(k);
+  changed=true;
+ });
+ return changed;
+}
 function applyMicheleIdentity(){
  const me=(db.speakers||[]).find(s=>normText(s.name)==='FINO MICHELE');
  if(me)me.cong='MARIANO COMENSE OVEST';
 }
 applyMicheleIdentity();
+mergeOfficialSpeakerRoster();
 // Importa una sola volta lo stato Hourglass dai colori del foglio Excel 2027:
 // verde = già registrato; rosso = non ancora registrato.
 if(!db.metaHourglassExcel2027Imported){
@@ -272,13 +287,14 @@ function startCloudSync(user){
      if(!Array.isArray(db.ratings))db.ratings=[];
      if(!Array.isArray(db.blocked))db.blocked=[];
      applyMicheleIdentity();
+     const speakersRestored=mergeOfficialSpeakerRoster();
      const program2027Changed=reconcileProgram2027FromExcel();
      const namesChanged=standardizeSpeakerNamesFromPdf();
      const destinationsChanged=applyExcelOutgoingDestinations();
      const program2027DestinationsChanged=reconcileProgram2027FromExcel();
      const s147Changed=applyS147Dec2026();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-     if(program2027Changed||program2027DestinationsChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     if(speakersRestored||program2027Changed||program2027DestinationsChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
