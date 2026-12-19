@@ -126,6 +126,34 @@ if(!db.meta2027Imported){
   initial.program2027.forEach(e=>{if(!existing.has(e.date))db.entries.push({...e});});
   db.meta2027Imported=true;
 }
+reconcileProgram2027FromExcel();
+function reconcileProgram2027FromExcel(){
+  let changed=false;
+  const fields=['event','meetingTime','outTalk','outSpeaker','outCong','inTalk','inSpeaker','inCong','extraAssignments'];
+  (initial.program2027||[]).forEach(source=>{
+   const matches=(db.entries||[]).filter(e=>e.date===source.date);
+   if(!matches.length){
+    db.entries.push({...source,extraAssignments:Array.isArray(source.extraAssignments)?source.extraAssignments.map(a=>({...a})):[]});
+    changed=true;
+    return;
+   }
+   matches.forEach(target=>{
+    fields.forEach(field=>{
+     const value=field==='extraAssignments'
+      ? (Array.isArray(source.extraAssignments)?source.extraAssignments.map(a=>({...a})):[])
+      : (source[field]===undefined||source[field]===null?'':source[field]);
+     const current=target[field]===undefined||target[field]===null?'':target[field];
+     if(JSON.stringify(current)!==JSON.stringify(value)){
+      target[field]=value;
+      changed=true;
+     }
+    });
+   });
+  });
+  db.metaProgram2027ReconciledFromExcel=true;
+  return changed;
+ }
+
 function normText(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()}
 function findOfficialSpeaker(name){
   const q=normText(name);if(!q)return null;
@@ -240,11 +268,12 @@ function startCloudSync(user){
      if(!Array.isArray(db.ratings))db.ratings=[];
      if(!Array.isArray(db.blocked))db.blocked=[];
      applyMicheleIdentity();
+     const program2027Changed=reconcileProgram2027FromExcel();
      const namesChanged=standardizeSpeakerNamesFromPdf();
      const destinationsChanged=applyExcelOutgoingDestinations();
      const s147Changed=applyS147Dec2026();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-     if(namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     if(program2027Changed||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
