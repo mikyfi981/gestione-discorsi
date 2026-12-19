@@ -326,12 +326,21 @@ function startCloudSync(user){
      const incoming=snap.data().data;
      if(JSON.stringify(incoming)!==JSON.stringify(db)){
        db=incoming;
-       const rosterChanged=mergeOfficialSpeakerRoster()||ensureFinoSpeakerCard();
+       // Il listener realtime non ricostruisce tutta la rubrica: evita riscritture cicliche.
+       // Elimina solo l'eventuale vecchia scheda errata e garantisce la scheda personale.
+       const beforeRoster=JSON.stringify(db.speakers||[]);
+       db.speakers=(Array.isArray(db.speakers)?db.speakers:[]).filter(record=>{
+        const name=String(record.name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+        const cong=String(record.cong||'').toLocaleUpperCase('it');
+        return !(name==='CESANA DIEGO'&&cong.includes('MARIANO COMENSE OVEST'));
+       });
+       ensureFinoSpeakerCard();
+       const rosterChanged=beforeRoster!==JSON.stringify(db.speakers);
        localStorage.setItem('dp_manager_v1',JSON.stringify(db));
        renderAll();
        if(rosterChanged&&cloudDoc){
         cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
-         .then(()=>cloudMessage('Cloud: rubrica corretta e sincronizzata'))
+         .then(()=>cloudMessage('Cloud: rubrica sincronizzata'))
          .catch(()=>cloudMessage('Cloud: errore sincronizzazione rubrica'));
        }
      }
