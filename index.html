@@ -481,6 +481,12 @@ function ratingBadge(name){
  const stars=Math.round(result.avg);
  return ` <span class="speaker-average" style="display:inline-block!important;color:#9a6500!important;background:#fff3d8;border:1px solid #e8c878;border-radius:6px;padding:2px 6px;margin:3px 0;font-weight:800;white-space:nowrap" title="Media ${result.avg.toFixed(2).replace('.',',')}/5 su ${result.criteria} criteri in ${result.count} valutazione/i">${'★'.repeat(stars)}${'☆'.repeat(5-stars)} ${result.avg.toFixed(1).replace('.',',')}/5</span>`;
 }
+function renderExtraAssignments(e,direction){
+ return (e?.extraAssignments||[]).filter(a=>a.direction===direction).map(a=>{
+  const title=talk(a.talk)?.title||'tema non indicato';
+  return `<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--line)"><b>${esc(a.speaker||'Oratore da indicare')}</b>${ratingBadge(a.speaker)}<br>Congregazione: ${esc(a.cong||'da indicare')}<br>Discorso n. ${a.talk||'—'} – ${esc(title)}</div>`;
+ }).join('');
+}
 function renderCalendar(){
   const y=+document.getElementById('yearSelect').value;
   const all=[...db.history.filter(e=>e.year===y),...db.entries.filter(e=>+e.date.slice(0,4)===y)];
@@ -506,12 +512,12 @@ function renderCalendar(){
         const inCls=event?'eventday':incoming?'filled':'uncovered incoming-missing';
         const inTalkTitle=incomingTalk?(talk(incomingTalk)?.title||''):'';
         const incomingCong=(e&&(e.inSpeaker?e.inCong:((findOfficialSpeaker(incomingName)||{}).cong||e.outCong)))||'';
-        const inContent=event?`<span>${esc(event)}</span>`:incoming?`<span class="inmark">ENTRATA</span><br><b>${esc(incomingName)}</b>${ratingBadge(incomingName)}<br>Congregazione: ${esc(incomingCong||'da indicare')}${incomingTalk?`<br>Discorso n. ${incomingTalk} – ${esc(inTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}`:'<span class="missing">SCOPERTA – ENTRATA</span>';
+        const inContent=event?`<span>${esc(event)}</span>`:incoming?`<span class="inmark">ENTRATA</span><br><b>${esc(incomingName)}</b>${ratingBadge(incomingName)}<br>Congregazione: ${esc(incomingCong||'da indicare')}${incomingTalk?`<br>Discorso n. ${incomingTalk} – ${esc(inTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'in')}`:'<span class="missing">SCOPERTA – ENTRATA</span>';
         incomingHtml+=`<div class="day weekend sunday ${inCls} ${hourglassInClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${inContent}</div>${hourglassControl(iso,'in')}</div>`;
       }
       const outCls=event?'eventday':outgoing?'filled':'';
       const outTalkTitle=e&&e.outTalk?(talk(e.outTalk)?.title||''):'';
-      const outContent=event?`<span>${esc(event)}</span>`:outgoing?`<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(outTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}`:'<span class="muted">Nessuna uscita</span>';
+      const outContent=outgoing?`${event?`<span>${esc(event)}</span><br>`:''}<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(outTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'out')}`:event?`<span>${esc(event)}</span>`:'<span class="muted">Nessuna uscita</span>';
       outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}</div>`;
     }
     out+=`<div class="month"><h3>${months[mo]} ${y}</h3><div class="monthgrid"><section class="calendar-column incoming-column"><div class="dayhead">ENTRATE · SOLO DOMENICA</div>${incomingHtml||'<div class="muted">Nessuna domenica</div>'}</section><section class="calendar-column outgoing-column"><div class="dayhead">USCITE · SABATO E DOMENICA</div>${outgoingHtml||'<div class="muted">Nessun weekend</div>'}</section></div></div>`;
