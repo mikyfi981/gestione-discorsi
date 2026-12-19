@@ -311,8 +311,14 @@ function startCloudSync(user){
      const incoming=snap.data().data;
      if(JSON.stringify(incoming)!==JSON.stringify(db)){
        db=incoming;
+       const rosterChanged=mergeOfficialSpeakerRoster();
        localStorage.setItem('dp_manager_v1',JSON.stringify(db));
        renderAll();
+       if(rosterChanged&&cloudDoc){
+        cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+         .then(()=>cloudMessage('Cloud: rubrica corretta e sincronizzata'))
+         .catch(()=>cloudMessage('Cloud: errore sincronizzazione rubrica'));
+       }
      }
      cloudMessage('Cloud: sincronizzato');
    },err=>cloudMessage('Cloud: connessione interrotta'));
