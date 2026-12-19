@@ -111,6 +111,7 @@ function standardizeSpeakerNames(){
  };
  (db.entries||[]).forEach(visitEntry);
  (db.history||[]).forEach(visitEntry);
+ (initial.program2027||[]).forEach(visitEntry);
  return changed;
 }
 standardizeSpeakerNames();
@@ -141,6 +142,7 @@ applyS147Dec2026();
 if(!db.meta2027Imported){
   const existing=new Set(db.entries.map(e=>e.date));
   initial.program2027.forEach(e=>{if(!existing.has(e.date))db.entries.push({...e});});
+  standardizeSpeakerNames();
   db.meta2027Imported=true;
 }
 function normText(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()}
@@ -263,6 +265,7 @@ function startCloudSync(user){
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
      if(namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
+     standardizeSpeakerNames();
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }
