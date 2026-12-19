@@ -199,39 +199,36 @@ function applyExcelOutgoingDestinations(){
 applyExcelOutgoingDestinations();
 reconcileProgram2027FromExcel();
 function mergeOfficialSpeakerRoster(){
- let changed=false;
- if(!Array.isArray(db.speakers))db.speakers=[];
- const norm=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+ const current=Array.isArray(db.speakers)?db.speakers:[];
+ const official=Array.isArray(initial.speakers)?initial.speakers:[];
  const schemaKey=schemas=>(Array.isArray(schemas)?schemas:[]).map(Number).filter(Number.isFinite).sort((a,b)=>a-b).join(',');
- const officialBySignature=new Map();
- (initial.speakers||[]).forEach(source=>{
-  const signature=norm(source.cong)+'|'+schemaKey(source.schemas);
-  if(!officialBySignature.has(signature))officialBySignature.set(signature,source);
- });
- const kept=[],seenOfficial=new Set();
- db.speakers.forEach(current=>{
-  const signature=norm(current.cong)+'|'+schemaKey(current.schemas);
-  const official=officialBySignature.get(signature);
-  if(!official){
-   kept.push(current);
-   return;
+ const officialBySchemas=new Map(official.map(s=>[schemaKey(s.schemas),s]));
+ const used=new Set();
+ const restored=[];
+ let changed=!Array.isArray(db.speakers);
+ current.forEach(record=>{
+  const signature=schemaKey(record&&record.schemas);
+  const canonical=officialBySchemas.get(signature);
+  if(canonical&&!used.has(signature)){
+   if(record.name!==canonical.name){record.name=canonical.name;changed=true;}
+   if(record.cong!==canonical.cong){record.cong=canonical.cong;changed=true;}
+   used.add(signature);
+   restored.push(record);
+  }else{
+   // Conserva eventuali oratori aggiunti manualmente o schede non riconosciute.
+   restored.push(record);
   }
-  const canonical=official.name;
-  if(current.name!==canonical){current.name=canonical;changed=true;}
-  const key=norm(canonical);
-  if(seenOfficial.has(key)){changed=true;return;}
-  seenOfficial.add(key);
-  kept.push(current);
  });
- (initial.speakers||[]).forEach(source=>{
-  const key=norm(source.name);
-  if(!seenOfficial.has(key)){
-   kept.push({...source,schemas:Array.isArray(source.schemas)?[...source.schemas]:[]});
-   seenOfficial.add(key);
+ official.forEach(source=>{
+  const signature=schemaKey(source.schemas);
+  if(!used.has(signature)){
+   restored.push({...source,schemas:Array.isArray(source.schemas)?[...source.schemas]:[]});
+   used.add(signature);
    changed=true;
   }
  });
- if(kept.length!==db.speakers.length){db.speakers=kept;changed=true;}
+ if(restored.length!==current.length||!Array.isArray(db.speakers)){changed=true;}
+ db.speakers=restored;
  return changed;
 }
 function applyMicheleIdentity(){
