@@ -402,7 +402,7 @@ function setHourglass(date,value,dir){
   save();
 }
 function normalizeSpeakerName(name){
- return String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+ return String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]+/g,' ').trim().split(/\\s+/).filter(Boolean).sort().join(' ');
 }
 function speakerAverage(name){
  const key=normalizeSpeakerName(name);
