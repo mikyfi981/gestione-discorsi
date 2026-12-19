@@ -223,11 +223,11 @@ function ensureFinoSpeakerCard(){
  let speaker=(db.speakers||[]).find(s=>String(s.name||'').trim().toLocaleUpperCase('it')===target);
  let changed=false;
  if(!speaker){
-  speaker={name:target,cong:'MARIANO OVEST',schemas:[]};
+  speaker={name:target,cong:'MARIANO COMENSE OVEST',schemas:[]};
   db.speakers.push(speaker);
   changed=true;
  }
- if(speaker.cong!=='MARIANO OVEST'){speaker.cong='MARIANO OVEST';changed=true;}
+ if(speaker.cong!=='MARIANO COMENSE OVEST'){speaker.cong='MARIANO COMENSE OVEST';changed=true;}
  if(!Array.isArray(speaker.schemas)){speaker.schemas=[];changed=true;}
  [65,113,122,176].forEach(n=>{if(!speaker.schemas.includes(n)){speaker.schemas.push(n);changed=true;}});
  speaker.schemas.sort((a,b)=>a-b);
