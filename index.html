@@ -42,7 +42,7 @@
 <section id="talks" class="hidden"><div class="panel"><div class="row spread"><div><h2>Elenco discorsi pubblici</h2><p class="muted">207 voci recuperate dal foglio “N° Discorsi”. Storico limitato al 2025 e 2026.</p></div><div class="field" style="max-width:260px"><label>Cerca numero o titolo</label><input id="talkSearch" oninput="renderTalks()" placeholder="Cerca…"></div></div><div id="talkTable"></div></div></section>
 <section id="blocked" class="hidden"><div class="panel"><h2>Discorsi non disponibili / eliminati dalla Filiale</h2><p class="muted">Gestisci manualmente questa lista quando ricevi gli aggiornamenti. I discorsi contrassegnati non saranno selezionabili.</p><div class="row"><div class="field"><label>Discorso</label><select id="blockTalk"></select></div><div class="field"><label>Motivo / nota (facoltativo)</label><input id="blockReason" placeholder="Es. comunicazione Filiale"></div><button class="btn primary" style="align-self:end" onclick="blockSelected()">Segna non disponibile</button></div><div id="blockedTable" style="margin-top:12px"></div></div></section>
 <section id="speakers" class="hidden"><div class="panel"><h2>Oratori e congregazioni</h2><p class="muted">Rubrica precaricata dal PDF Lombardia 9 (variazione 1 dicembre 2026), con gli schemi indicati per ciascun oratore. Puoi aggiungere, correggere o rimuovere nominativi quando ricevi aggiornamenti.</p><div class="row"><div class="field"><label>Nome e cognome</label><input id="sName" placeholder="Nome oratore"></div><div class="field"><label>Congregazione</label><input id="sCong" list="congOptions" placeholder="Congregazione"></div><div class="field"><label>Schemi autorizzati (separati da virgola)</label><input id="sSchemas" placeholder="es. 3, 41, 62"></div><button class="btn primary" style="align-self:end" onclick="addSpeaker()">Aggiungi oratore</button></div><div class="field" style="max-width:360px;margin:14px 0 8px"><label for="speakerSearch">Cerca oratore per nome</label><input id="speakerSearch" type="search" placeholder="Digita nome o cognome…" oninput="renderSpeakers()"></div><div id="speakerTable" style="margin-top:12px"></div></div><div class="panel"><h2>Congregazioni nel PDF Lombardia 9</h2><div id="congList" class="row"></div></div></section>
-<section id="ratings" class="hidden"><div class="panel"><h2>Valutazione oratori in visita</h2><p class="muted">Valutazione interna per uso organizzativo. Seleziona un oratore della rubrica, assegna da 1 a 5 stelle per ogni criterio e salva. Le valutazioni restano nel tuo archivio locale.</p><div class="row"><div class="field"><label>Oratore</label><select id="ratingSpeaker"></select></div><div class="field"><label>Data visita</label><input type="date" id="ratingDate"></div><div class="field"><label>Esposizione</label><div class="stars" data-rating="delivery"></div></div><div class="field"><label>Chiarezza</label><div class="stars" data-rating="clarity"></div></div><div class="field"><label>Coinvolgimento</label><div class="stars" data-rating="engagement"></div></div></div><div class="field" style="margin-top:10px"><label>Note (facoltative)</label><input id="ratingNotes" placeholder="Osservazioni"></div><button class="btn primary" style="margin-top:10px" onclick="saveRating()">Salva valutazione</button><div id="ratingTable" style="margin-top:14px"></div></div></section>
+<section id="ratings" class="hidden"><div class="panel"><h2>Valutazione oratori in visita</h2><p class="muted">Valutazione interna per uso organizzativo. Seleziona un oratore della rubrica, assegna da 1 a 5 stelle per ogni criterio e salva. Le valutazioni restano nel tuo archivio locale.</p><div class="row"><div class="field"><label>Oratore</label><select id="ratingSpeaker"></select></div><div class="field"><label>Esposizione</label><div class="stars" data-rating="delivery"></div></div><div class="field"><label>Chiarezza</label><div class="stars" data-rating="clarity"></div></div><div class="field"><label>Coinvolgimento</label><div class="stars" data-rating="engagement"></div></div></div><div class="field" style="margin-top:10px"><label>Note (facoltative)</label><input id="ratingNotes" placeholder="Osservazioni"></div><div class="actions" style="margin-top:10px"><button id="saveRatingBtn" class="btn primary" onclick="saveRating()">Salva valutazione</button><button id="cancelRatingEdit" class="btn hidden" onclick="resetRatingForm()">Annulla modifica</button></div><div id="ratingTable" style="margin-top:14px"></div></div></section>
 </main><p class="foot">Versione iniziale · I dati restano sul dispositivo/browser in cui apri questo file. Esporta un backup per trasferirli su un altro dispositivo.</p></div>
 <section id="contacts" class="hidden"><div class="panel"><h2>Contatti coordinatori dei discorsi pubblici</h2><p class="muted">Rubrica ricavata dal PDF “Oratori pubblici Circoscrizione Lombardia 9”, variazione 1 dicembre 2026. Sono riportati il coordinatore dei discorsi pubblici e l’assistente solo dove indicato nel documento.</p><div class="field" style="max-width:460px;margin:12px 0"><label for="contactSearch">Cerca congregazione o nominativo</label><input id="contactSearch" type="search" placeholder="Es. Seregno, Alberto, 333..." oninput="renderContacts()"></div><div id="contactsList" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"></div><h2 style="margin-top:24px">Oratori pubblici e recapiti</h2><p class="muted">Elenco degli oratori della circoscrizione, suddivisi per congregazione. I numeri sono quelli riportati nel PDF.</p><div id="speakerContacts"></div></div></section>
 
@@ -407,7 +407,7 @@ function normalizeSpeakerName(name){
 function speakerAverage(name){
  const key=normalizeSpeakerName(name);
  if(!key)return null;
- const ratings=(db.ratings||[]).filter(r=>normalizeSpeakerName(r.name)===key);
+ const ratings=(db.ratings||[]).filter(r=>normalizeSpeakerName(r.name||r.speaker||r.orator)===key);
  if(!ratings.length)return null;
  const scores=ratings.flatMap(r=>[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>Number.isFinite(v)&&v>0&&v<=5));
  if(!scores.length)return null;
@@ -494,18 +494,46 @@ function renderSpeakers(){
  document.getElementById('speakerTable').innerHTML=filtered.length?`<table><tr><th>Oratore</th><th>Congregazione</th><th>Schemi autorizzati</th><th>Media valutazioni</th><th></th></tr>${filtered.map(s=>{const avg=speakerAverage(s.name);return `<tr><td>${esc(s.name)}</td><td>${esc(s.cong)}</td><td>${esc(s.schemas.join(', ')||'Da completare')}</td><td>${avg?`<span class="speaker-average">${'★'.repeat(Math.round(avg.avg))}${'☆'.repeat(5-Math.round(avg.avg))} ${avg.avg.toFixed(1).replace('.',',')}/5</span><div class="muted">${avg.count} valutazioni</div>`:'<span class="muted">Nessuna recensione</span>'}</td><td><button class="btn danger" onclick="removeSpeaker(${s._index})">Rimuovi</button></td></tr>`}).join('')}</table>`:('<div class="empty">'+(q?'Nessun oratore corrisponde alla ricerca.':'Rubrica oratori vuota: aggiungi gli oratori consultando il PDF.')+'</div>');
  document.getElementById('congList').innerHTML=db.congregations.map(c=>`<span class="tag">${esc(c)}</span>`).join('');
 }
-document.querySelectorAll('.stars').forEach(el=>{let k=el.dataset.rating;el.innerHTML=[1,2,3,4,5].map(n=>`<button class="star" data-n="${n}" onclick="setStar('${k}',${n})">★</button>`).join('')});function setStar(k,n){stars[k]=n;document.querySelector(`[data-rating="${k}"]`).querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.n<=n))}
-function saveRating(){let name=document.getElementById('ratingSpeaker').value,date=document.getElementById('ratingDate').value;if(!name||!date){alert('Seleziona oratore e data.');return}if(!stars.delivery||!stars.clarity||!stars.engagement){alert('Assegna le stelle a tutti e tre i criteri.');return}db.ratings.push({name,date,...stars,notes:document.getElementById('ratingNotes').value});stars={delivery:0,clarity:0,engagement:0};document.querySelectorAll('.stars button').forEach(b=>b.classList.remove('on'));document.getElementById('ratingNotes').value='';save()}
+let ratingEditIndex=null;
+document.querySelectorAll('.stars').forEach(el=>{let k=el.dataset.rating;el.innerHTML=[1,2,3,4,5].map(n=>`<button type="button" class="star" data-n="${n}" onclick="setStar('${k}',${n})">★</button>`).join('')});
+function setStar(k,n){stars[k]=n;document.querySelector(`[data-rating="${k}"]`).querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.n<=n))}
+function resetRatingForm(){
+ ratingEditIndex=null;stars={delivery:0,clarity:0,engagement:0};
+ document.querySelectorAll('.stars button').forEach(b=>b.classList.remove('on'));
+ document.getElementById('ratingSpeaker').value='';
+ document.getElementById('ratingNotes').value='';
+ const btn=document.getElementById('saveRatingBtn');if(btn)btn.textContent='Salva valutazione';
+ const cancel=document.getElementById('cancelRatingEdit');if(cancel)cancel.classList.add('hidden');
+}
+function editRating(index){
+ if(!Number.isInteger(index)||index<0||index>=db.ratings.length)return;
+ const r=db.ratings[index];ratingEditIndex=index;
+ document.getElementById('ratingSpeaker').value=r.name||r.speaker||'';
+ document.getElementById('ratingNotes').value=r.notes||'';
+ ['delivery','clarity','engagement'].forEach(k=>{stars[k]=Number(r[k])||0;document.querySelectorAll(`[data-rating="${k}"] .star`).forEach(b=>b.classList.toggle('on',Number(b.dataset.n)<=stars[k]))});
+ const btn=document.getElementById('saveRatingBtn');if(btn)btn.textContent='Salva modifiche';
+ const cancel=document.getElementById('cancelRatingEdit');if(cancel)cancel.classList.remove('hidden');
+ document.getElementById('ratingSpeaker').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function saveRating(){
+ const name=document.getElementById('ratingSpeaker').value;
+ if(!name){alert('Seleziona un oratore.');return}
+ if(!stars.delivery||!stars.clarity||!stars.engagement){alert('Assegna le stelle a tutti e tre i criteri.');return}
+ const updated={...(ratingEditIndex===null?{}:db.ratings[ratingEditIndex]),name,delivery:stars.delivery,clarity:stars.clarity,engagement:stars.engagement,notes:document.getElementById('ratingNotes').value};
+ if(ratingEditIndex===null)db.ratings.push(updated);else db.ratings[ratingEditIndex]=updated;
+ resetRatingForm();save();
+}
 function deleteRating(index){
  if(!Number.isInteger(index)||index<0||index>=db.ratings.length)return;
  const rating=db.ratings[index];
- if(!confirm('Eliminare la valutazione di '+(rating.name||'questo oratore')+' del '+fmt(rating.date)+'?'))return;
+ if(!confirm('Eliminare la valutazione di '+(rating.name||'questo oratore')+'?'))return;
  db.ratings.splice(index,1);
+ if(ratingEditIndex===index)resetRatingForm();else if(ratingEditIndex!==null&&ratingEditIndex>index)ratingEditIndex--;
  save();
 }
 function renderRatings(){
  const rows=db.ratings.map((r,i)=>({...r,_index:i})).reverse();
- document.getElementById('ratingTable').innerHTML=rows.length?`<table><tr><th>Data</th><th>Oratore</th><th>Esposizione</th><th>Chiarezza</th><th>Coinvolgimento</th><th>Media scheda</th><th>Note</th><th></th></tr>${rows.map(r=>{const vals=[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>v>0&&v<=5),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;return `<tr><td>${fmt(r.date)}</td><td>${esc(r.name)}</td><td>${'★'.repeat(r.delivery)}${'☆'.repeat(5-r.delivery)}</td><td>${'★'.repeat(r.clarity)}${'☆'.repeat(5-r.clarity)}</td><td>${'★'.repeat(r.engagement)}${'☆'.repeat(5-r.engagement)}</td><td>${avg?avg.toFixed(1).replace('.',',')+'/5':'—'}</td><td>${esc(r.notes)}</td><td><button class="btn danger" onclick="deleteRating(${r._index})">Elimina</button></td></tr>`}).join('')}</table>`:'<div class="empty">Nessuna valutazione registrata.</div>';
+ document.getElementById('ratingTable').innerHTML=rows.length?`<table><tr><th>Oratore</th><th>Esposizione</th><th>Chiarezza</th><th>Coinvolgimento</th><th>Media</th><th>Note</th><th></th></tr>${rows.map(r=>{const vals=[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>v>0&&v<=5),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;return `<tr><td>${esc(r.name||r.speaker||'')}</td><td>${'★'.repeat(Number(r.delivery)||0)}${'☆'.repeat(5-(Number(r.delivery)||0))}</td><td>${'★'.repeat(Number(r.clarity)||0)}${'☆'.repeat(5-(Number(r.clarity)||0))}</td><td>${'★'.repeat(Number(r.engagement)||0)}${'☆'.repeat(5-(Number(r.engagement)||0))}</td><td>${avg?avg.toFixed(1).replace('.',',')+'/5':'—'}</td><td>${esc(r.notes||'')}</td><td><button class="btn" onclick="editRating(${r._index})">Modifica</button> <button class="btn danger" onclick="deleteRating(${r._index})">Elimina</button></td></tr>`}).join('')}</table>`:'<div class="empty">Nessuna valutazione registrata.</div>';
 }
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-discorsi-pubblici.json';a.click();URL.revokeObjectURL(a.href)}function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.talks||!x.entries)throw 0;db=x;save();alert('Backup importato.')}catch(e){alert('File di backup non valido.')}};r.readAsText(f)}
 renderAll();
