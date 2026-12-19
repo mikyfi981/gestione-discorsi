@@ -218,7 +218,23 @@ function mergeOfficialSpeakerRoster(){
  db.speakers=restored;
  return changed;
 }
+function ensureFinoSpeakerCard(){
+ const target='FINO MICHELE';
+ let speaker=(db.speakers||[]).find(s=>String(s.name||'').trim().toLocaleUpperCase('it')===target);
+ let changed=false;
+ if(!speaker){
+  speaker={name:target,cong:'MARIANO OVEST',schemas:[]};
+  db.speakers.push(speaker);
+  changed=true;
+ }
+ if(speaker.cong!=='MARIANO OVEST'){speaker.cong='MARIANO OVEST';changed=true;}
+ if(!Array.isArray(speaker.schemas)){speaker.schemas=[];changed=true;}
+ [65,113,122,176].forEach(n=>{if(!speaker.schemas.includes(n)){speaker.schemas.push(n);changed=true;}});
+ speaker.schemas.sort((a,b)=>a-b);
+ return changed;
+}
 mergeOfficialSpeakerRoster();
+ensureFinoSpeakerCard();
 // Importa una sola volta lo stato Hourglass dai colori del foglio Excel 2027:
 // verde = già registrato; rosso = non ancora registrato.
 if(!db.metaHourglassExcel2027Imported){
@@ -288,13 +304,14 @@ function startCloudSync(user){
      if(!Array.isArray(db.ratings))db.ratings=[];
      if(!Array.isArray(db.blocked))db.blocked=[];
      const speakersRestored=mergeOfficialSpeakerRoster();
+     const finoCardChanged=ensureFinoSpeakerCard();
      const program2027Changed=reconcileProgram2027FromExcel();
      const namesChanged=standardizeSpeakerNamesFromPdf();
      const destinationsChanged=applyExcelOutgoingDestinations();
      const program2027DestinationsChanged=reconcileProgram2027FromExcel();
      const s147Changed=applyS147Dec2026();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-     if(speakersRestored||program2027Changed||program2027DestinationsChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     if(speakersRestored||finoCardChanged||program2027Changed||program2027DestinationsChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
@@ -309,7 +326,7 @@ function startCloudSync(user){
      const incoming=snap.data().data;
      if(JSON.stringify(incoming)!==JSON.stringify(db)){
        db=incoming;
-       const rosterChanged=mergeOfficialSpeakerRoster();
+       const rosterChanged=mergeOfficialSpeakerRoster()||ensureFinoSpeakerCard();
        localStorage.setItem('dp_manager_v1',JSON.stringify(db));
        renderAll();
        if(rosterChanged&&cloudDoc){
