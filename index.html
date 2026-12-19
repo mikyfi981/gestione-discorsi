@@ -402,7 +402,7 @@ function setHourglass(date,value,dir){
   save();
 }
 function normalizeSpeakerName(name){
- return String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]+/g,' ').trim().split(/\\s+/).filter(Boolean).sort().join(' ');
+ return String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).sort().join(' ');
 }
 function speakerAverage(name){
  const key=normalizeSpeakerName(name);
@@ -496,7 +496,17 @@ function renderSpeakers(){
 }
 document.querySelectorAll('.stars').forEach(el=>{let k=el.dataset.rating;el.innerHTML=[1,2,3,4,5].map(n=>`<button class="star" data-n="${n}" onclick="setStar('${k}',${n})">★</button>`).join('')});function setStar(k,n){stars[k]=n;document.querySelector(`[data-rating="${k}"]`).querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.n<=n))}
 function saveRating(){let name=document.getElementById('ratingSpeaker').value,date=document.getElementById('ratingDate').value;if(!name||!date){alert('Seleziona oratore e data.');return}if(!stars.delivery||!stars.clarity||!stars.engagement){alert('Assegna le stelle a tutti e tre i criteri.');return}db.ratings.push({name,date,...stars,notes:document.getElementById('ratingNotes').value});stars={delivery:0,clarity:0,engagement:0};document.querySelectorAll('.stars button').forEach(b=>b.classList.remove('on'));document.getElementById('ratingNotes').value='';save()}
-function renderRatings(){document.getElementById('ratingTable').innerHTML=db.ratings.length?`<table><tr><th>Data</th><th>Oratore</th><th>Esposizione</th><th>Chiarezza</th><th>Coinvolgimento</th><th>Media scheda</th><th>Note</th></tr>${db.ratings.slice().reverse().map(r=>{const vals=[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>v>0&&v<=5),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;return `<tr><td>${fmt(r.date)}</td><td>${esc(r.name)}</td><td>${'★'.repeat(r.delivery)}${'☆'.repeat(5-r.delivery)}</td><td>${'★'.repeat(r.clarity)}${'☆'.repeat(5-r.clarity)}</td><td>${'★'.repeat(r.engagement)}${'☆'.repeat(5-r.engagement)}</td><td>${avg?avg.toFixed(1).replace('.',',')+'/5':'—'}</td><td>${esc(r.notes)}</td></tr>`}).join('')}</table>`:'<div class="empty">Nessuna valutazione registrata.</div>'}
+function deleteRating(index){
+ if(!Number.isInteger(index)||index<0||index>=db.ratings.length)return;
+ const rating=db.ratings[index];
+ if(!confirm('Eliminare la valutazione di '+(rating.name||'questo oratore')+' del '+fmt(rating.date)+'?'))return;
+ db.ratings.splice(index,1);
+ save();
+}
+function renderRatings(){
+ const rows=db.ratings.map((r,i)=>({...r,_index:i})).reverse();
+ document.getElementById('ratingTable').innerHTML=rows.length?`<table><tr><th>Data</th><th>Oratore</th><th>Esposizione</th><th>Chiarezza</th><th>Coinvolgimento</th><th>Media scheda</th><th>Note</th><th></th></tr>${rows.map(r=>{const vals=[r.delivery,r.clarity,r.engagement].map(Number).filter(v=>v>0&&v<=5),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;return `<tr><td>${fmt(r.date)}</td><td>${esc(r.name)}</td><td>${'★'.repeat(r.delivery)}${'☆'.repeat(5-r.delivery)}</td><td>${'★'.repeat(r.clarity)}${'☆'.repeat(5-r.clarity)}</td><td>${'★'.repeat(r.engagement)}${'☆'.repeat(5-r.engagement)}</td><td>${avg?avg.toFixed(1).replace('.',',')+'/5':'—'}</td><td>${esc(r.notes)}</td><td><button class="btn danger" onclick="deleteRating(${r._index})">Elimina</button></td></tr>`}).join('')}</table>`:'<div class="empty">Nessuna valutazione registrata.</div>';
+}
 function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-discorsi-pubblici.json';a.click();URL.revokeObjectURL(a.href)}function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.talks||!x.entries)throw 0;db=x;save();alert('Backup importato.')}catch(e){alert('File di backup non valido.')}};r.readAsText(f)}
 renderAll();
 if('serviceWorker' in navigator){
