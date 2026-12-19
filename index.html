@@ -201,33 +201,16 @@ reconcileProgram2027FromExcel();
 function mergeOfficialSpeakerRoster(){
  const current=Array.isArray(db.speakers)?db.speakers:[];
  const official=Array.isArray(initial.speakers)?initial.speakers:[];
- const schemaKey=schemas=>(Array.isArray(schemas)?schemas:[]).map(Number).filter(Number.isFinite).sort((a,b)=>a-b).join(',');
- const officialBySchemas=new Map(official.map(s=>[schemaKey(s.schemas),s]));
- const used=new Set();
- const restored=[];
- let changed=!Array.isArray(db.speakers);
- current.forEach(record=>{
-  const signature=schemaKey(record&&record.schemas);
-  const canonical=officialBySchemas.get(signature);
-  if(canonical&&!used.has(signature)){
-   if(record.name!==canonical.name){record.name=canonical.name;changed=true;}
-   if(record.cong!==canonical.cong){record.cong=canonical.cong;changed=true;}
-   used.add(signature);
-   restored.push(record);
-  }else{
-   // Conserva eventuali oratori aggiunti manualmente o schede non riconosciute.
-   restored.push(record);
-  }
+ const normName=name=>String(name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+ const officialNames=new Set(official.map(s=>normName(s.name)));
+ // La rubrica PDF è la fonte autorevole: ricrea le 117 schede ufficiali
+ // senza duplicati e conserva soltanto gli oratori aggiunti manualmente.
+ const manual=current.filter(s=>s&&s.name&&!officialNames.has(normName(s.name)));
+ const restored=official.map(s=>({...s,schemas:Array.isArray(s.schemas)?[...s.schemas]:[]}));
+ manual.forEach(s=>{
+  if(!restored.some(x=>normName(x.name)===normName(s.name)))restored.push(s);
  });
- official.forEach(source=>{
-  const signature=schemaKey(source.schemas);
-  if(!used.has(signature)){
-   restored.push({...source,schemas:Array.isArray(source.schemas)?[...source.schemas]:[]});
-   used.add(signature);
-   changed=true;
-  }
- });
- if(restored.length!==current.length||!Array.isArray(db.speakers)){changed=true;}
+ const changed=JSON.stringify(current)!==JSON.stringify(restored);
  db.speakers=restored;
  return changed;
 }
