@@ -79,6 +79,27 @@ if(!Array.isArray(db.history))db.history=[];
 if(!Array.isArray(db.ratings))db.ratings=[];
 if(!Array.isArray(db.blocked))db.blocked=[];
 
+// Ripristina i nominativi 2026 alterati usando le assegnazioni originali importate da programmino.xlsx.
+function restore2026SpeakerNamesFromExcel(){
+ let changed=false;
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+ const source=[];
+ (initial.history||[]).filter(e=>String(e.date||'').startsWith('2026-')).forEach(e=>{
+  [['outTalk','outSpeaker','outCong'],['inTalk','inSpeaker','inCong']].forEach(([tk,nk,ck])=>{
+   if(e[tk]!==undefined&&e[tk]!==null&&e[nk])source.push({date:e.date,talk:Number(e[tk]),cong:norm(e[ck]),speaker:e[nk]});
+  });
+ });
+ const restore=list=>(list||[]).forEach(e=>{
+  if(!e||!String(e.date||'').startsWith('2026-'))return;
+  [['outTalk','outSpeaker','outCong'],['inTalk','inSpeaker','inCong']].forEach(([tk,nk,ck])=>{
+   if(Number(e[tk])!==Number(e[tk])||!e[nk]||norm(e[nk])!=='CESANA DIEGO')return;
+   const matches=source.filter(x=>x.date===e.date&&x.talk===Number(e[tk])&&x.cong===norm(e[ck]));
+   if(matches.length===1&&matches[0].speaker!==e[nk]){e[nk]=matches[0].speaker;changed=true;}
+  });
+ });
+ restore(db.entries);restore(db.history);
+ return changed;
+}
 function standardizeSpeakerNamesFromPdf(){
  let changed=false;
  const aliases={'CICCHELLO DAVIDE':'CICHELLO DAVIDE','CICCHELLO G.':'CICHELLO GIUSEPPE','LAODICELLA ALESSANDRO':'LAURICELLA ALESSANDRO'};
@@ -306,12 +327,13 @@ function startCloudSync(user){
      const speakersRestored=mergeOfficialSpeakerRoster();
      const finoCardChanged=ensureFinoSpeakerCard();
      const program2027Changed=reconcileProgram2027FromExcel();
+     const historicalNamesChanged=restore2026SpeakerNamesFromExcel();
      const namesChanged=standardizeSpeakerNamesFromPdf();
      const destinationsChanged=applyExcelOutgoingDestinations();
      const program2027DestinationsChanged=reconcileProgram2027FromExcel();
      const s147Changed=applyS147Dec2026();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-     if(speakersRestored||finoCardChanged||program2027Changed||program2027DestinationsChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     if(speakersRestored||finoCardChanged||program2027Changed||program2027DestinationsChanged||historicalNamesChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
