@@ -78,6 +78,8 @@ if(!Array.isArray(db.entries))db.entries=[];
 if(!Array.isArray(db.history))db.history=[];
 if(!Array.isArray(db.ratings))db.ratings=[];
 if(!Array.isArray(db.blocked))db.blocked=[];
+function correctTalk111Title(){const t=(db.talks||[]).find(x=>Number(x.n)===111);if(!t)return false;const title="Vera guarigione per l'umanità: in che modo?";if(t.title===title)return false;t.title=title;return true;}
+correctTalk111Title();
 
 // Ripristina i nominativi 2026 alterati usando le assegnazioni originali importate da programmino.xlsx.
 function restore2026SpeakerNamesFromExcel(){
@@ -317,8 +319,9 @@ function startCloudSync(user){
      const destinationsChanged=applyExcelOutgoingDestinations();
      const program2027DestinationsChanged=reconcileProgram2027FromExcel();
      const s147Changed=applyS147Dec2026();
+     const talk111Changed=correctTalk111Title();
      localStorage.setItem('dp_manager_v1',JSON.stringify(db));
-     if(speakersRestored||program2027Changed||program2027DestinationsChanged||historicalNamesChanged||namesChanged||s147Changed||destinationsChanged)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+     if(speakersRestored||program2027Changed||program2027DestinationsChanged||historicalNamesChanged||namesChanged||s147Changed||destinationsChanged||talk111Changed)return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
    }else{
      applyS147Dec2026();
      return cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
