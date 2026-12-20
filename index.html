@@ -82,7 +82,7 @@ if(!Array.isArray(db.blocked))db.blocked=[];
 // Ripristina i nominativi 2026 alterati usando le assegnazioni originali importate da programmino.xlsx.
 function restore2026SpeakerNamesFromExcel(){
  let changed=false;
- const norm=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('it').replace(/[^A-Z0-9]+/g,' ').trim();
  const source=[];
  (initial.history||[]).filter(e=>String(e.date||'').startsWith('2026-')).forEach(e=>{
   [['outTalk','outSpeaker','outCong'],['inTalk','inSpeaker','inCong']].forEach(([tk,nk,ck])=>{
