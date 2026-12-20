@@ -387,7 +387,10 @@ function options(){
   ['outName','inName'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
     const old=el.value;
-    el.innerHTML='<option value="">— Seleziona oratore —</option>'+db.speakers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.name)}">${esc(s.name)} · ${esc(s.cong)}</option>`).join('');
+    const speakers=id==='outName'
+      ?db.speakers.filter(sp=>normText(sp.cong)==='MARIANO COMENSE OVEST')
+      :db.speakers;
+    el.innerHTML='<option value="">— Seleziona oratore —</option>'+speakers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(sp=>`<option value="${esc(sp.name)}">${esc(sp.name)} · ${esc(sp.cong)}</option>`).join('');
     el.value=old;
   });
   document.getElementById('speakerOptions').innerHTML=db.speakers.map(s=>`<option value="${esc(s.name)}">`).join('');
@@ -612,7 +615,14 @@ function switchDirectionTab(dir){
   document.getElementById('tabOut').classList.toggle('primary',dir==='out');
   document.getElementById('tabIn').classList.toggle('primary',dir==='in');
 }
-function newEntry(){clearEditor();switchDirectionTab('out');document.getElementById('eDate').value=document.getElementById('yearSelect').value+'-01-02'}
+function newEntry(){
+  clearEditor();
+  switchDirectionTab('out');
+  const year=Number(document.getElementById('yearSelect').value)||new Date().getFullYear();
+  let day=1;while(day<=7&&![0,6].includes(new Date(year,0,day).getDay()))day++;
+  document.getElementById('eDate').value=`${year}-01-${String(day).padStart(2,'0')}`;
+  document.getElementById('editor').scrollIntoView({behavior:'smooth',block:'start'});
+}
 function clearEditor(){editId=null;['eDate','eTime','outName','outCong','inName','inCong'].forEach(id=>document.getElementById(id).value='');['outTalk','inTalk','eEvent'].forEach(id=>document.getElementById(id).value='');filterTalks('out',false);filterTalks('in',false);document.getElementById('validation').innerHTML=''}
 function editEntry(id){let e=db.entries.find(x=>x.id===id);if(!e)return;editId=id;switchDirectionTab(e.outSpeaker?'out':'in');document.getElementById('eDate').value=e.date;document.getElementById('eEvent').value=e.event||'';document.getElementById('eTime').value=e.meetingTime||'';document.getElementById('outName').value=e.outSpeaker||'';document.getElementById('outCong').value=e.outCong||'';document.getElementById('outTalk').value=e.outTalk||'';document.getElementById('inName').value=e.inSpeaker||'';document.getElementById('inCong').value=e.inCong||'';document.getElementById('inTalk').value='';filterTalks('out',false);filterTalks('in',false);document.getElementById('outTalk').value=e.outTalk||'';document.getElementById('inTalk').value=e.inTalk||'';document.getElementById('validation').innerHTML='';document.getElementById('editor').scrollIntoView({behavior:'smooth'})}
 function validateEntry(e){let errors=[],warnings=[];
