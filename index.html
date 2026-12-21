@@ -600,16 +600,31 @@ function renderCalendar(){
         const inTalkTitle=incomingTalk?(talk(incomingTalk)?.title||''):'';
         const incomingCong=(e&&(e.inSpeaker?e.inCong:((findOfficialSpeaker(incomingName)||{}).cong||e.outCong)))||'';
         const inContent=event?`<span>${esc(event)}</span>`:incoming?`<span class="inmark">ENTRATA</span><br><b>${esc(incomingName)}</b>${ratingBadge(incomingName)}<br>Congregazione: ${esc(incomingCong||'da indicare')}${incomingTalk?`<br>Discorso n. ${incomingTalk} – ${esc(inTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'in')}`:'<span class="missing">SCOPERTA – ENTRATA</span>';
-        incomingHtml+=`<div class="day weekend sunday ${inCls} ${hourglassInClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${inContent}</div>${hourglassControl(iso,'in')}</div>`;
+        incomingHtml+=`<div class="day weekend sunday ${inCls} ${hourglassInClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${inContent}</div>${hourglassControl(iso,'in')}${e&&!event&&db.entries.some(x=>x.date===iso)?cancelWeeklyTalkButton(iso,ownSpeakerInOut?'out':'in'):''}</div>`;
       }
       const outCls=event?'eventday':outgoing?'filled':'';
       const outTalkTitle=e&&e.outTalk?(talk(e.outTalk)?.title||''):'';
       const outContent=outgoing?`${event?`<span>${esc(event)}</span><br>`:''}<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(outTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'out')}`:event?`<span>${esc(event)}</span>`:'<span class="muted">Nessuna uscita</span>';
-      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}</div>`;
+      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}${e&&!event&&outgoing&&db.entries.some(x=>x.date===iso)?cancelWeeklyTalkButton(iso,'out'):''}</div>`;
     }
     out+=`<div class="month"><h3>${months[mo]} ${y}</h3><div class="monthgrid"><section class="calendar-column incoming-column"><div class="dayhead">ENTRATE · SOLO DOMENICA</div>${incomingHtml||'<div class="muted">Nessuna domenica</div>'}</section><section class="calendar-column outgoing-column"><div class="dayhead">USCITE · SABATO E DOMENICA</div>${outgoingHtml||'<div class="muted">Nessun weekend</div>'}</section></div></div>`;
   }
   document.getElementById('calendarList').innerHTML=out;
+}
+function cancelWeeklyTalkButton(date,direction){
+ return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px" onclick="event.stopPropagation();cancelWeeklyTalk('${date}','${direction}')">Annulla discorso</button>`;
+}
+function cancelWeeklyTalk(date,direction){
+ const entry=db.entries.find(e=>e.date===date);
+ if(!entry)return;
+ const side=direction==='out'?'uscita':'entrata';
+ const speaker=direction==='out'?entry.outSpeaker:entry.inSpeaker;
+ const number=direction==='out'?entry.outTalk:entry.inTalk;
+ const label=number?`discorso n. ${number}`:speaker||'programmazione';
+ if(!confirm(`Vuoi annullare ${side} (${label}) del ${fmt(date)}? La data e l'eventuale altra programmazione resteranno.`))return;
+ if(direction==='out'){entry.outSpeaker='';entry.outCong='';entry.outTalk=null;}
+ else{entry.inSpeaker='';entry.inCong='';entry.inTalk=null;}
+ save();
 }
 function calendarDateClick(date){
   const existing=db.entries.find(e=>e.date===date);
