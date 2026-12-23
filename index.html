@@ -36,7 +36,7 @@
  </div>
 </div>
 <div id="cloudStatus" style="position:fixed;right:10px;bottom:10px;z-index:5000;background:#183b32;color:white;padding:7px 11px;border-radius:20px;font-size:12px;box-shadow:0 2px 10px #0002">Cloud: in attesa di accesso</div>
-<div class="shell"><header class="top"><div class="brand"><div class="logo">✦</div><div><h1>Gestione Discorsi Pubblici</h1><p>Congregazione · Programmazione · Archivio · Oratori</p></div></div><div class="actions"><button class="btn" onclick="exportData()">Esporta backup</button><label class="btn">Importa backup<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></header><nav class="nav"><button class="active" data-tab="home">Riepilogo</button><button data-tab="calendar">Programmazione</button><button data-tab="talks">Discorsi</button><button data-tab="blocked">Non disponibili</button><button data-tab="speakers">Oratori</button><button data-tab="ratings">Valutazioni</button><button data-tab="contacts">Contatti coordinatori</button></nav><main>
+<div class="shell"><header class="top"><div class="brand"><div class="logo">✦</div><div><h1>Gestione Discorsi Pubblici</h1><p>Congregazione · Programmazione · Archivio · Oratori</p></div></div><div class="actions"><button id="undoLastChangeBtn" class="btn danger" onclick="undoLastChange()" disabled>↶ Annulla ultima modifica</button><button class="btn" onclick="exportData()">Esporta backup</button><label class="btn">Importa backup<input type="file" accept="application/json" hidden onchange="importData(event)"></label></div></header><nav class="nav"><button class="active" data-tab="home">Riepilogo</button><button data-tab="calendar">Programmazione</button><button data-tab="talks">Discorsi</button><button data-tab="blocked">Non disponibili</button><button data-tab="speakers">Oratori</button><button data-tab="ratings">Valutazioni</button><button data-tab="contacts">Contatti coordinatori</button></nav><main>
 <section id="home"><div class="grid"><div class="stat"><small>Discorsi in archivio</small><strong id="statTalks">—</strong></div><div class="stat"><small>Programmazioni 2025–26 importate</small><strong id="statHistory">—</strong></div><div class="stat"><small>Discorsi non disponibili</small><strong id="statBlocked">—</strong></div><div class="stat"><small>Oratori inseriti</small><strong id="statSpeakers">—</strong></div></div><div class="panel"><h2>Attività da completare</h2><div id="reactivationTasks"></div></div><div class="panel"><h2>Controlli e promemoria</h2><div id="alerts"></div><div class="alert">S-147 dicembre 2026: il discorso 108 non va pronunciato da gennaio a settembre 2027. Gli schemi 57, 122, 123 e 130 sono stati aggiornati: usa le versioni più recenti. S-147 maggio 2026: gli schemi 84, 85, 87, 92, 94, 97, 105, 106, 109, 117, 119, 120, 124, 126, 139, 141, 144, 145, 148, 149, 151, 154, 155, 157, 158, 163, 164, 165, 167 e 168 non sono più validi dopo il 1° settembre 2026.</div><p class="muted">I dati vengono sincronizzati con il cloud quando accedi con l’account autorizzato. Fai periodicamente un backup.</p></div><div class="panel"><h2>Ultime programmazioni importate</h2><div id="recent"></div></div></section>
 <section id="calendar" class="hidden"><div class="panel"><div class="row spread"><div><h2>Programmazione annuale</h2><div class="muted">Mariano Ovest: i suoi oratori sono in uscita; tutti gli altri sono in entrata. I discorsi disponibili dipendono dall’oratore selezionato.</div></div><div class="field" style="max-width:130px"><label>Anno</label><select id="yearSelect" onchange="renderCalendar()"><option>2027</option><option>2026</option><option>2025</option><option>2028</option></select></div></div><div class="row" style="margin:12px 0"><button class="btn primary" onclick="newEntry()">＋ Nuova data</button><button class="btn" onclick="showAllYear()">Visualizza 01/01 – 31/12</button></div><div class="muted" style="margin:8px 0">Calendario completo dal 1 gennaio al 31 dicembre. USCITE: sabato o domenica. ENTRATE: solo domenica. La dicitura SCOPERTA appare esclusivamente nelle domeniche senza oratore in entrata. Seleziona una data per inserirla o modificarla.</div><div id="calendarList" class="calendar"></div></div><div class="panel" id="editor"><h2>Inserisci / modifica programmazione</h2><div class="row"><div class="field"><label>Data</label><input id="eDate" type="date" onchange="filterTalks('out');filterTalks('in')"></div><div class="field"><label>Tipo settimana</label><select id="eEvent"><option value="">Discorso pubblico</option><option>Congresso</option><option>Assemblea</option><option>Visita sorvegliante viaggiante</option><option>Discorso speciale</option><option>Commemorazione</option><option>Altro - nessun discorso</option></select></div><div class="field"><label>Ora adunanza (congregazione ospitante)</label><input id="eTime" type="time"></div></div><div class="tabs" style="display:flex;gap:8px;margin:14px 0"><button type="button" class="btn primary" id="tabOut" onclick="switchDirectionTab('out')">Oratori in uscita</button><button type="button" class="btn" id="tabIn" onclick="switchDirectionTab('in')">Oratori in entrata</button></div><div id="outFields"><div class="row" style="margin-top:12px"><div class="field"><label>Oratore in uscita</label><select id="outName" onchange="speakerChanged('out')"></select></div><div class="field"><label>Congregazione ospitante</label><input id="outCong" list="congOptions" placeholder="Congregazione"></div><div class="field"><label>Discorso autorizzato</label><select id="outTalk" onchange="updateLastSpoken('out')"></select><div id="outLastSpoken" class="muted" style="font-size:12px;margin-top:5px">Ultima data di pronuncia: seleziona un discorso.</div><div class="schema-actions"><button type="button" class="btn" onclick="addSpeakerSchema('out')">＋ Aggiungi un discorso</button><button type="button" class="btn danger" onclick="removeSpeakerSchema('out')">− Rimuovi un discorso</button></div></div></div><div class="panel" style="margin-top:10px;padding:12px"><h3 style="font-size:14px;margin:0 0 8px">Secondo oratore in uscita (facoltativo)</h3><div class="row"><div class="field"><label>Secondo oratore</label><select id="out2Name" onchange="speakerChanged('out2')"></select></div><div class="field"><label>Congregazione ospitante</label><input id="out2Cong" list="congOptions" placeholder="Congregazione"></div><div class="field"><label>Discorso autorizzato</label><select id="out2Talk" onchange="updateLastSpoken('out2')"></select><div id="out2LastSpoken" class="muted" style="font-size:12px;margin-top:5px">Ultima data di pronuncia: seleziona un discorso.</div></div></div></div></div><div id="inFields" class="hidden"><div class="row" style="margin-top:12px"><div class="field"><label>Oratore in entrata</label><select id="inName" onchange="speakerChanged('in')"></select></div><div class="field"><label>Congregazione di provenienza</label><input id="inCong" list="congOptions" placeholder="Congregazione"></div><div class="field"><label>Discorso autorizzato</label><select id="inTalk" onchange="updateLastSpoken('in')"></select><div id="inLastSpoken" class="muted" style="font-size:12px;margin-top:5px">Ultima data di pronuncia: seleziona un discorso.</div><div class="schema-actions"><button type="button" class="btn" onclick="addSpeakerSchema('in')">＋ Aggiungi un discorso</button><button type="button" class="btn danger" onclick="removeSpeakerSchema('in')">− Rimuovi un discorso</button></div></div></div></div><div id="validation"></div><div class="actions" style="margin-top:12px"><button class="btn primary" onclick="saveEntry()">Salva programmazione</button><button class="btn" onclick="clearEditor()">Pulisci</button></div><datalist id="speakerOptions"></datalist><datalist id="congOptions"></datalist></div></section>
 <section id="talks" class="hidden"><div class="panel"><div class="row spread"><div><h2>Elenco discorsi pubblici</h2><p class="muted">207 voci recuperate dal foglio “N° Discorsi”. Storico limitato al 2025 e 2026.</p></div><div class="field" style="max-width:260px"><label>Cerca numero o titolo</label><input id="talkSearch" oninput="renderTalks()" placeholder="Cerca…"></div></div><div id="talkTable"></div></div></section>
@@ -270,7 +270,45 @@ function cleanForFirestore(value){
  return clean;
 }
 function cloudMessage(msg){const el=document.getElementById('cloudStatus');if(el)el.textContent=msg;}
+let undoWriteInProgress=false;
+function updateUndoButton(){
+ const btn=document.getElementById('undoLastChangeBtn');
+ if(!btn)return;
+ let available=false;
+ try{available=!!localStorage.getItem('dp_manager_undo_v1');}catch(e){}
+ btn.disabled=!available;
+ btn.title=available?'Ripristina i dati precedenti all’ultima modifica salvata':'Nessuna modifica da annullare';
+}
+function undoLastChange(){
+ let previous=null;
+ try{previous=localStorage.getItem('dp_manager_undo_v1');}catch(e){}
+ if(!previous){updateUndoButton();return;}
+ if(!confirm('Vuoi annullare l’ultima modifica salvata e ripristinare i dati precedenti?'))return;
+ try{
+  const restored=JSON.parse(previous);
+  if(!restored||!Array.isArray(restored.entries)||!Array.isArray(restored.talks))throw new Error('Backup di annullamento non valido.');
+  db=restored;
+  localStorage.removeItem('dp_manager_undo_v1');
+  undoWriteInProgress=true;
+  save();
+  undoWriteInProgress=false;
+  updateUndoButton();
+  cloudMessage(cloudReady?'Cloud: annullamento in sincronizzazione':'Modifica annullata sul dispositivo');
+ }catch(err){
+  undoWriteInProgress=false;
+  alert('Non è stato possibile annullare la modifica: '+(err.message||err));
+ }
+}
 function save(){
+ const previous=localStorage.getItem('dp_manager_v1');
+ if(!undoWriteInProgress&&previous){
+   try{
+    const oldData=JSON.parse(previous);
+    if(oldData&&Array.isArray(oldData.entries)&&Array.isArray(oldData.talks)){
+      localStorage.setItem('dp_manager_undo_v1',previous);
+    }
+   }catch(e){}
+ }
  localStorage.setItem('dp_manager_v1',JSON.stringify(db));
  if(cloudReady&&cloudDoc){
    const snapshot=cleanForFirestore(db);
@@ -290,6 +328,8 @@ window.loginWithGoogle=function(){
  });
 };
 function startCloudSync(user){
+ // Non permettere che l’annullamento ripristini dati locali precedenti al caricamento del cloud.
+ localStorage.removeItem('dp_manager_undo_v1');
  if(cloudUnsubscribe){cloudUnsubscribe();cloudUnsubscribe=null;}
  cloudUser=user;
  cloudDoc=cloudStore.collection('users').doc(user.uid).collection('app').doc('main');
@@ -503,7 +543,7 @@ function renderContacts(){
  }).join('');
  document.getElementById('speakerContacts').innerHTML=rows||'<div class="empty">Nessun oratore trovato.</div>';
 }
-function renderAll(){renderContacts();options();renderHome();renderCalendar();renderTalks();renderBlocked();renderSpeakers();renderRatings()}
+function renderAll(){renderContacts();options();renderHome();renderCalendar();renderTalks();renderBlocked();renderSpeakers();renderRatings();updateUndoButton()}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('main section, #contacts').forEach(s=>s.classList.toggle('hidden',s.id!==b.dataset.tab));});
 function renderReactivationTasks(){
  const taskDate='2027-10-01';
