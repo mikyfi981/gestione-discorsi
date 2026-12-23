@@ -606,39 +606,47 @@ function renderCalendar(){
       const outCls=event?'eventday':outgoing?'filled':'';
       const primaryOut=e&&e.outSpeaker?`<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(talk(e.outTalk)?.title||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}`:outgoing?'<span class="outmark">USCITA</span>':'';
       const outContent=event?`<span>${esc(event)}</span>`:outgoing?`${primaryOut}${renderExtraAssignments(e,'out')}`:'<span class="muted">Nessuna uscita</span>';
-      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}${isEditable&&!event&&outgoing?cancelWeeklyTalkButton(iso,'out'):''}</div>`;
+      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}${isEditable&&!event&&outgoing?cancelOutgoingButtons(e,iso):''}</div>`;
     }
     out+=`<div class="month"><h3>${months[mo]} ${y}</h3><div class="monthgrid"><section class="calendar-column incoming-column"><div class="dayhead">ENTRATE · SOLO DOMENICA</div>${incomingHtml||'<div class="muted">Nessuna domenica</div>'}</section><section class="calendar-column outgoing-column"><div class="dayhead">USCITE · SABATO E DOMENICA</div>${outgoingHtml||'<div class="muted">Nessun weekend</div>'}</section></div></div>`;
   }
   document.getElementById('calendarList').innerHTML=out;
 }
 function cancelWeeklyTalkButton(date,direction){
- return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px;position:relative;z-index:2" onclick="cancelWeeklyTalk(event,'${date}','${direction}')">Annulla discorso</button>`;
+ return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px;position:relative;z-index:2" onclick="cancelWeeklyTalk(event,'${date}','${direction}','primary')">Annulla entrata</button>`;
 }
-function cancelWeeklyTalk(ev,date,direction){
+function cancelOutgoingButtons(e,date){
+ const buttons=[];
+ if(e&&(e.outSpeaker||e.outTalk))buttons.push(`<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin:6px 4px 0 0;position:relative;z-index:2" onclick="cancelWeeklyTalk(event,'${date}','out','primary')">Annulla ${esc(e.outSpeaker||'primo oratore')}</button>`);
+ (e?.extraAssignments||[]).filter(a=>a.direction==='out').forEach((a,i)=>{
+  buttons.push(`<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin:6px 4px 0 0;position:relative;z-index:2" onclick="cancelWeeklyTalk(event,'${date}','out','extra','${encodeURIComponent(a.speaker||'')}',${Number(a.talk)||0})">Annulla ${esc(a.speaker||'secondo oratore')}</button>`);
+ });
+ return buttons.join('');
+}
+function cancelWeeklyTalk(ev,date,direction,slot='primary',speakerKey='',talkNumber=0){
   if(ev){ev.preventDefault();ev.stopPropagation();}
   const entries=db.entries.filter(e=>e.date===date);
   if(!entries.length){alert('Questa programmazione non è modificabile: non è presente tra le date attive.');return;}
-  const active=entries.filter(e=>direction==='out'?(e.outSpeaker||e.outTalk):(e.inSpeaker||e.inTalk)||(e.extraAssignments||[]).some(a=>a.direction===direction));
-  if(!active.length){alert('Non trovo più questo incarico tra le date attive. Aggiorno il calendario.');renderAll();return;}
-  const labels=active.map(e=>{
-    const speaker=direction==='out'?e.outSpeaker:e.inSpeaker;
-    const number=direction==='out'?e.outTalk:e.inTalk;
-    return [number?'discorso n. '+number:'',speaker||''].filter(Boolean).join(' ');
-  }).filter(Boolean).join(' / ');
-  if(!window.confirm('Vuoi annullare '+(direction==='out'?'il discorso in uscita':'il discorso in entrata')+' '+(labels||'')+' del '+fmt(date)+'? Gli altri incarichi della stessa data resteranno.'))return;
-  // La stessa data può comparire più volte nei dati attivi: aggiorna ogni copia,
-  // altrimenti il calendario potrebbe continuare a mostrare il record duplicato.
-  entries.forEach(entry=>{
-    if(direction==='out'){
+  const targetSpeaker=decodeURIComponent(speakerKey||'');
+  const matches=entries.filter(entry=>{
+    if(slot==='extra')return (entry.extraAssignments||[]).some(a=>a.direction==='out'&&(a.speaker||'')===targetSpeaker&&Number(a.talk||0)===Number(talkNumber||0));
+    return direction==='out'?(entry.outSpeaker||entry.outTalk):(entry.inSpeaker||entry.inTalk);
+  });
+  if(!matches.length){alert('Questo incarico non è più presente tra le date attive. Aggiorno il calendario.');renderAll();return;}
+  const label=slot==='extra'?targetSpeaker:(direction==='out'?matches[0].outSpeaker:matches[0].inSpeaker);
+  const number=slot==='extra'?talkNumber:(direction==='out'?matches[0].outTalk:matches[0].inTalk);
+  const what=direction==='out'?'l’incarico in uscita':'l’incarico in entrata';
+  if(!window.confirm('Vuoi annullare '+what+' di '+(label||'questo oratore')+(number?' (discorso n. '+number+')':'')+' del '+fmt(date)+'? Gli altri oratori e incarichi resteranno invariati.'))return;
+  matches.forEach(entry=>{
+    if(slot==='extra'){
+      entry.extraAssignments=(entry.extraAssignments||[]).filter(a=>!(a.direction==='out'&&(a.speaker||'')===targetSpeaker&&Number(a.talk||0)===Number(talkNumber||0)));
+    }else if(direction==='out'){
       entry.outSpeaker='';entry.outCong='';entry.outTalk=null;
     }else{
       entry.inSpeaker='';entry.inCong='';entry.inTalk=null;
     }
-    // Non cancellare gli altri oratori della stessa direzione (es. il secondo oratore).
     entry.updatedAt=Date.now();
   });
-  localStorage.setItem('dp_manager_v1',JSON.stringify(db));
   save();
   cloudMessage(cloudReady?'Cloud: annullamento in sincronizzazione':'Cloud: modifica salvata sul dispositivo');
 }
@@ -670,7 +678,30 @@ function validateEntry(e){let errors=[],warnings=[];
   const day=new Date(e.date+'T12:00:00').getDay();
   if(e.outSpeaker||e.outTalk){if(day!==6&&day!==0)errors.push('Gli oratori in uscita possono essere programmati solo di sabato o domenica.');}
   if(e.inSpeaker||e.inTalk){if(day!==0)errors.push('Gli oratori in entrata possono essere programmati esclusivamente di domenica.');}
-for(let [k,nm,cong] of [['outTalk','outSpeaker','outCong'],['inTalk','inSpeaker','inCong']]){if(!e[k])continue;let t=talk(e[k]);if(!t)errors.push(`Il discorso n. ${e[k]} non è presente in elenco.`);if(t&&(t.blocked||db.blocked.some(b=>b.n===t.n)))errors.push(`Il discorso n. ${e[k]} è segnato come non disponibile.`);let sp=db.speakers.find(s=>s.name.toLowerCase()===String(e[nm]||'').toLowerCase());if(sp&&sp.schemas.length&&!sp.schemas.includes(+e[k]))errors.push(`${sp.name} non risulta abilitato allo schema ${e[k]} nel PDF importato/inserito.`);if(e[nm]&&!sp)warnings.push(`L'oratore ${e[nm]} non è ancora registrato nella rubrica.`)}let all=[...db.history,...db.entries.filter(x=>x.id!==e.id),e];for(let k of ['outTalk','inTalk'])if(e[k]){for(let x of all){if(x===e||!x[k]||+x[k]!==+e[k])continue;let days=Math.abs((new Date(e.date)-new Date(x.date))/86400000);if(days<183)warnings.push(`Discorso n. ${e[k]} già programmato il ${fmt(x.date)}: intervallo inferiore a 6 mesi.`);else if(e.date.slice(0,4)===x.date.slice(0,4))warnings.push(`Possibile doppione annuale: discorso n. ${e[k]} già presente il ${fmt(x.date)}.`)}}(e.extraAssignments||[]).filter(a=>a.direction==='out').forEach(a=>{if(a.talk){const t=talk(a.talk);if(!t)errors.push('Il discorso n. '+a.talk+' non è presente in elenco.');if(t&&(t.blocked||db.blocked.some(b=>b.n===t.n)))errors.push('Il discorso n. '+a.talk+' è segnato come non disponibile.');const sp=db.speakers.find(x=>x.name.toLowerCase()===String(a.speaker||'').toLowerCase());if(sp&&sp.schemas.length&&!sp.schemas.includes(+a.talk))errors.push(sp.name+' non risulta abilitato allo schema '+a.talk+'.');}else if(a.speaker)errors.push('Seleziona il discorso per il secondo oratore in uscita.');});return {errors,warnings}}
+for(let [k,nm,cong] of [['outTalk','outSpeaker','outCong'],['inTalk','inSpeaker','inCong']]){if(!e[k])continue;let t=talk(e[k]);if(!t)errors.push(`Il discorso n. ${e[k]} non è presente in elenco.`);if(t&&(t.blocked||db.blocked.some(b=>b.n===t.n)))errors.push(`Il discorso n. ${e[k]} è segnato come non disponibile.`);let sp=db.speakers.find(s=>s.name.toLowerCase()===String(e[nm]||'').toLowerCase());if(sp&&sp.schemas.length&&!sp.schemas.includes(+e[k]))errors.push(`${sp.name} non risulta abilitato allo schema ${e[k]} nel PDF importato/inserito.`);if(e[nm]&&!sp)warnings.push(`L'oratore ${e[nm]} non è ancora registrato nella rubrica.`)}let all=[...db.history,...db.entries.filter(x=>x.id!==e.id),e];for(let k of ['outTalk','inTalk'])if(e[k]){for(let x of all){if(x===e||!x[k]||+x[k]!==+e[k])continue;let days=Math.abs((new Date(e.date)-new Date(x.date))/86400000);if(days<183)warnings.push(`Discorso n. ${e[k]} già programmato il ${fmt(x.date)}: intervallo inferiore a 6 mesi.`);else if(e.date.slice(0,4)===x.date.slice(0,4))warnings.push(`Possibile doppione annuale: discorso n. ${e[k]} già presente il ${fmt(x.date)}.`)}}(e.extraAssignments||[]).filter(a=>a.direction==='out').forEach(a=>{
+  if(a.speaker||a.talk){
+    if(day!==6&&day!==0)errors.push('Il secondo oratore in uscita può essere programmato solo di sabato o domenica.');
+    if(entryDate.getFullYear()===2027&&entryDate.getMonth()<=8&&+a.talk===108)errors.push('Il discorso pubblico 108 non può essere pronunciato da gennaio a settembre 2027 (S-147 dicembre 2026).');
+    if(!a.talk)errors.push('Seleziona il discorso per il secondo oratore in uscita.');
+    const t=a.talk?talk(a.talk):null;
+    if(a.talk&&!t)errors.push('Il discorso n. '+a.talk+' non è presente in elenco.');
+    if(t&&(t.blocked||db.blocked.some(b=>b.n===t.n)))errors.push('Il discorso n. '+a.talk+' è segnato come non disponibile.');
+    const sp=db.speakers.find(x=>x.name.toLowerCase()===String(a.speaker||'').toLowerCase());
+    if(sp&&sp.schemas.length&&a.talk&&!sp.schemas.includes(+a.talk))errors.push(sp.name+' non risulta abilitato allo schema '+a.talk+'.');
+    if(a.speaker&&!sp)warnings.push('L’oratore '+a.speaker+' non è ancora registrato nella rubrica.');
+    if(a.talk){
+      const allExtra=[...db.history,...db.entries.filter(x=>x.id!==e.id),e];
+      for(const x of allExtra){
+        if(x===e)continue;
+        const prior=(x.extraAssignments||[]).some(z=>z.direction==='out'&&+z.talk===+a.talk)||+x.outTalk===+a.talk;
+        if(!prior)continue;
+        const days=Math.abs((new Date(e.date)-new Date(x.date))/86400000);
+        if(days<183)warnings.push('Discorso n. '+a.talk+' del secondo oratore già programmato il '+fmt(x.date)+': intervallo inferiore a 6 mesi.');
+        else if(e.date.slice(0,4)===x.date.slice(0,4))warnings.push('Possibile doppione annuale: discorso n. '+a.talk+' del secondo oratore già presente il '+fmt(x.date)+'.');
+      }
+    }
+  }
+});return {errors,warnings}}
 function saveEntry(){const prev=db.entries.find(x=>x.id===(editId||''))||{};const extras=(Array.isArray(prev.extraAssignments)?prev.extraAssignments:[]).filter(a=>a.direction!=='out');const sp2=document.getElementById('out2Name').value.trim(),talk2=+document.getElementById('out2Talk').value||null;if(sp2||talk2)extras.push({direction:'out',speaker:sp2,cong:document.getElementById('out2Cong').value.trim(),talk:talk2});const e={...prev,id:editId||('e'+Date.now()),date:document.getElementById('eDate').value,event:document.getElementById('eEvent').value,meetingTime:document.getElementById('eTime').value,outSpeaker:document.getElementById('outName').value.trim(),outCong:document.getElementById('outCong').value.trim(),outTalk:+document.getElementById('outTalk').value||null,inSpeaker:document.getElementById('inName').value.trim(),inCong:document.getElementById('inCong').value.trim(),inTalk:+document.getElementById('inTalk').value||null,extraAssignments:extras};if(!e.date){document.getElementById('validation').innerHTML='<div class="alert bad">Inserisci una data.</div>';return;}const v=validateEntry(e);document.getElementById('validation').innerHTML=v.errors.map(x=>'<div class="alert bad">'+esc(x)+'</div>').concat(v.warnings.map(x=>'<div class="alert">'+esc(x)+'</div>')).join('');if(v.errors.length)return;if(v.warnings.length&&!confirm('Sono presenti avvisi. Vuoi salvare comunque?'))return;const i=db.entries.findIndex(x=>x.id===e.id);if(i>=0)db.entries[i]=e;else db.entries.push(e);document.getElementById('yearSelect').value=e.date.slice(0,4);save();clearEditor();}
 function deleteEntry(id){if(confirm('Eliminare questa programmazione?')){db.entries=db.entries.filter(e=>e.id!==id);save()}}
 function showAllYear(){renderCalendar()}
