@@ -617,21 +617,28 @@ function cancelWeeklyTalkButton(date,direction){
 }
 function cancelWeeklyTalk(ev,date,direction){
   if(ev){ev.preventDefault();ev.stopPropagation();}
-  const entry=db.entries.find(e=>e.date===date);
-  if(!entry){alert('Questa programmazione non è modificabile: non è presente tra le date attive.');return;}
-  const extras=(entry.extraAssignments||[]).filter(a=>a.direction===direction);
-  const speaker=direction==='out'?entry.outSpeaker:entry.inSpeaker;
-  const number=direction==='out'?entry.outTalk:entry.inTalk;
-  const label=[number?'discorso n. '+number:'',speaker||'',...extras.map(a=>(a.talk?'n. '+a.talk+' ':'')+(a.speaker||''))].filter(Boolean).join(' / ')||'programmazione';
-  if(!window.confirm('Vuoi annullare '+(direction==='out'?'l’uscita':'l’entrata')+' ('+label+') del '+fmt(date)+'? La data e l’eventuale altra direzione resteranno.'))return;
-  if(direction==='out'){
-    entry.outSpeaker='';entry.outCong='';entry.outTalk=null;
-  }else{
-    entry.inSpeaker='';entry.inCong='';entry.inTalk=null;
-  }
-  entry.extraAssignments=(entry.extraAssignments||[]).filter(a=>a.direction!==direction);
-  // Salva una data di aggiornamento per evitare che una copia meno recente prevalga nel cloud.
-  entry.updatedAt=Date.now();
+  const entries=db.entries.filter(e=>e.date===date);
+  if(!entries.length){alert('Questa programmazione non è modificabile: non è presente tra le date attive.');return;}
+  const active=entries.filter(e=>direction==='out'?(e.outSpeaker||e.outTalk):(e.inSpeaker||e.inTalk)||(e.extraAssignments||[]).some(a=>a.direction===direction));
+  if(!active.length){alert('Non trovo più questo incarico tra le date attive. Aggiorno il calendario.');renderAll();return;}
+  const labels=active.map(e=>{
+    const speaker=direction==='out'?e.outSpeaker:e.inSpeaker;
+    const number=direction==='out'?e.outTalk:e.inTalk;
+    return [number?'discorso n. '+number:'',speaker||''].filter(Boolean).join(' ');
+  }).filter(Boolean).join(' / ');
+  if(!window.confirm('Vuoi annullare '+(direction==='out'?'il discorso in uscita':'il discorso in entrata')+' '+(labels||'')+' del '+fmt(date)+'? Gli altri incarichi della stessa data resteranno.'))return;
+  // La stessa data può comparire più volte nei dati attivi: aggiorna ogni copia,
+  // altrimenti il calendario potrebbe continuare a mostrare il record duplicato.
+  entries.forEach(entry=>{
+    if(direction==='out'){
+      entry.outSpeaker='';entry.outCong='';entry.outTalk=null;
+    }else{
+      entry.inSpeaker='';entry.inCong='';entry.inTalk=null;
+    }
+    // Non cancellare gli altri oratori della stessa direzione (es. il secondo oratore).
+    entry.updatedAt=Date.now();
+  });
+  localStorage.setItem('dp_manager_v1',JSON.stringify(db));
   save();
   cloudMessage(cloudReady?'Cloud: annullamento in sincronizzazione':'Cloud: modifica salvata sul dispositivo');
 }
