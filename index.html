@@ -151,27 +151,15 @@ if(!db.meta2027Imported){
 }
 reconcileProgram2027FromExcel();
 function reconcileProgram2027FromExcel(){
+  // L'Excel inizializza soltanto le date 2027 mancanti.
+  // Non sovrascrive programmazioni modificate o annullate volontariamente.
   let changed=false;
-  const fields=['event','meetingTime','outTalk','outSpeaker','outCong','inTalk','inSpeaker','inCong','extraAssignments'];
   (initial.program2027||[]).forEach(source=>{
-   const matches=(db.entries||[]).filter(e=>e.date===source.date);
-   if(!matches.length){
+   const exists=(db.entries||[]).some(e=>e.date===source.date);
+   if(!exists){
     db.entries.push({...source,extraAssignments:Array.isArray(source.extraAssignments)?source.extraAssignments.map(a=>({...a})):[]});
     changed=true;
-    return;
    }
-   matches.forEach(target=>{
-    fields.forEach(field=>{
-     const value=field==='extraAssignments'
-      ? (Array.isArray(source.extraAssignments)?source.extraAssignments.map(a=>({...a})):[])
-      : (source[field]===undefined||source[field]===null?'':source[field]);
-     const current=target[field]===undefined||target[field]===null?'':target[field];
-     if(JSON.stringify(current)!==JSON.stringify(value)){
-      target[field]=value;
-      changed=true;
-     }
-    });
-   });
   });
   db.metaProgram2027ReconciledFromExcel=true;
   return changed;
@@ -617,17 +605,21 @@ function cancelWeeklyTalkButton(date,direction){
  return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px" onclick="event.stopPropagation();cancelWeeklyTalk('${date}','${direction}')">Annulla discorso</button>`;
 }
 function cancelWeeklyTalk(date,direction){
- const entry=db.entries.find(e=>e.date===date);
- if(!entry)return;
- const side=direction==='out'?'uscita':'entrata';
- const speaker=direction==='out'?entry.outSpeaker:entry.inSpeaker;
- const number=direction==='out'?entry.outTalk:entry.inTalk;
- const label=number?`discorso n. ${number}`:speaker||'programmazione';
- if(!confirm(`Vuoi annullare ${side} (${label}) del ${fmt(date)}? La data e l'eventuale altra programmazione resteranno.`))return;
- if(direction==='out'){entry.outSpeaker='';entry.outCong='';entry.outTalk=null;}
- else{entry.inSpeaker='';entry.inCong='';entry.inTalk=null;}
- save();
-}
+  const entry=db.entries.find(e=>e.date===date);
+  if(!entry)return;
+  const side=direction==='out'?'uscita':'entrata';
+  const speaker=direction==='out'?entry.outSpeaker:entry.inSpeaker;
+  const number=direction==='out'?entry.outTalk:entry.inTalk;
+  const extras=(entry.extraAssignments||[]).filter(a=>a.direction===direction);
+  const extraLabel=extras.map(a=>a.talk?'n. '+a.talk:a.speaker).filter(Boolean).join(', ');
+  const label=number?'discorso n. '+number:speaker||extraLabel||'programmazione';
+  if(!confirm('Vuoi annullare '+side+' ('+label+') del '+fmt(date)+'? La data e l’eventuale altra programmazione resteranno.'))return;
+  if(direction==='out'){entry.outSpeaker='';entry.outCong='';entry.outTalk=null;}
+  else{entry.inSpeaker='';entry.inCong='';entry.inTalk=null;}
+  // Rimuove anche eventuali assegnazioni aggiuntive nella stessa direzione.
+  entry.extraAssignments=(entry.extraAssignments||[]).filter(a=>a.direction!==direction);
+  save();
+ }
 function calendarDateClick(date){
   const existing=db.entries.find(e=>e.date===date);
   if(existing){editEntry(existing.id);return;}
