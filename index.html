@@ -248,7 +248,7 @@ if(!db.metaHourglassExcel2027Imported){
 db.metaCongregation='Mariano Ovest';
 localStorage.setItem('dp_manager_v1',JSON.stringify(db));
 let editId=null, stars={delivery:0,clarity:0,engagement:0};
-let cloudUser=null, cloudDoc=null, cloudReady=false, cloudUnsubscribe=null;
+let cloudUser=null, cloudDoc=null, cloudReady=false, cloudUnsubscribe=null, cloudLocalWrites=0;
 const firebaseConfig={
  apiKey:"AIzaSyBaTjnqHwyPcDNrUO9rAcmXdPu_qaNyAw4",
  authDomain:"gest-discorsi-mariano-ov-2b504.firebaseapp.com",
@@ -273,9 +273,12 @@ function cloudMessage(msg){const el=document.getElementById('cloudStatus');if(el
 function save(){
  localStorage.setItem('dp_manager_v1',JSON.stringify(db));
  if(cloudReady&&cloudDoc){
-   cloudDoc.set({data:cleanForFirestore(db),updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+   const snapshot=cleanForFirestore(db);
+   cloudLocalWrites++;
+   cloudDoc.set({data:snapshot,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
     .then(()=>cloudMessage('Cloud: sincronizzato'))
-    .catch(err=>cloudMessage('Cloud: errore di sincronizzazione'));
+    .catch(err=>cloudMessage('Cloud: errore di sincronizzazione'))
+    .finally(()=>{cloudLocalWrites=Math.max(0,cloudLocalWrites-1);});
  }
  renderAll();
 }
@@ -320,6 +323,9 @@ function startCloudSync(user){
    cloudMessage('Cloud: sincronizzato');
    renderAll();
    cloudUnsubscribe=cloudDoc.onSnapshot(snap=>{
+     // Durante una scrittura locale non applicare snapshot precedenti: potrebbero
+     // ripristinare per pochi istanti un incarico appena annullato.
+     if(cloudLocalWrites>0)return;
      if(!snap.exists||!snap.data()||!snap.data().data)return;
      const incoming=snap.data().data;
      if(JSON.stringify(incoming)!==JSON.stringify(db)){
