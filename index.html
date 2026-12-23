@@ -613,7 +613,25 @@ function renderExtraAssignments(e,direction){
 function renderCalendar(){
   const y=+document.getElementById('yearSelect').value;
   const all=[...db.history.filter(e=>Number(e.year||String(e.date||'').slice(0,4))===y),...db.entries.filter(e=>Number(String(e.date||'').slice(0,4))===y)];
-  const byDate={};all.forEach(e=>{byDate[e.date]=e;});
+  // Raggruppa le registrazioni della stessa data: una riga vuota o parziale
+  // non deve nascondere nel calendario un incarico presente in un'altra riga.
+  const byDate={};
+  all.forEach(e=>{
+    if(!e.date)return;
+    const current=byDate[e.date];
+    if(!current){byDate[e.date]={...e,extraAssignments:[...(e.extraAssignments||[])]};return;}
+    ['event','meetingTime','outSpeaker','outCong','outTalk','inSpeaker','inCong','inTalk','hourglass','hourglassIn','hourglassOut'].forEach(k=>{
+      if(e[k]!==undefined&&e[k]!==null&&e[k]!=='')current[k]=e[k];
+    });
+    const combined=[...(current.extraAssignments||[]),...(e.extraAssignments||[])];
+    const seen=new Set();
+    current.extraAssignments=combined.filter(a=>{
+      const key=[a.direction||'',a.speaker||'',Number(a.talk||0),a.cong||''].join('|');
+      if(seen.has(key))return false;
+      seen.add(key);return true;
+    });
+    current.updatedAt=Math.max(Number(current.updatedAt)||0,Number(e.updatedAt)||0);
+  });
   const months=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
   let out='';
   for(let mo=0;mo<12;mo++){
