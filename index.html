@@ -388,7 +388,7 @@ function options(){
   document.getElementById('speakerOptions').innerHTML=db.speakers.map(s=>`<option value="${esc(s.name)}">`).join('');
   document.getElementById('congOptions').innerHTML=db.congregations.map(c=>`<option value="${esc(c)}">`).join('');
   filterRatingSpeakers();
-  filterTalks('out');filterTalks('in');
+  filterTalks('out');filterTalks('out2');filterTalks('in');
 }
 function filterRatingSpeakers(){
  const search=(document.getElementById('ratingSpeakerSearch')?.value||'').trim();
@@ -566,7 +566,7 @@ function renderExtraAssignments(e,direction){
 }
 function renderCalendar(){
   const y=+document.getElementById('yearSelect').value;
-  const all=[...db.history.filter(e=>e.year===y),...db.entries.filter(e=>+e.date.slice(0,4)===y)];
+  const all=[...db.history.filter(e=>Number(e.year||String(e.date||'').slice(0,4))===y),...db.entries.filter(e=>Number(String(e.date||'').slice(0,4))===y)];
   const byDate={};all.forEach(e=>{byDate[e.date]=e;});
   const months=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
   let out='';
@@ -577,49 +577,58 @@ function renderCalendar(){
       const dt=new Date(y,mo,d),dow=dt.getDay();
       if(dow!==6&&dow!==0)continue;
       const iso=`${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      const e=byDate[iso],outgoing=e&&e.outSpeaker,event=e&&e.event;
-      // Una domenica è coperta anche se nel campo Uscita è stato inserito un oratore della congregazione Mariano Ovest.
+      const e=byDate[iso],event=e&&e.event;
+      const outExtras=(e?.extraAssignments||[]).filter(a=>a.direction==='out');
+      const inExtras=(e?.extraAssignments||[]).filter(a=>a.direction==='in');
+      const outgoing=!!(e&&(e.outSpeaker||e.outTalk||outExtras.length));
       const ownSpeakerInOut=e&&e.outSpeaker&&((findOfficialSpeaker(e.outSpeaker)||{}).cong||'').trim().toUpperCase()==='MARIANO OVEST';
-      const incoming=e&&(e.inSpeaker||ownSpeakerInOut);
+      const incoming=!!(e&&(e.inSpeaker||e.inTalk||ownSpeakerInOut||inExtras.length));
       const incomingName=e&&(e.inSpeaker||(ownSpeakerInOut?e.outSpeaker:''));
       const incomingTalk=e&&(e.inSpeaker?e.inTalk:(ownSpeakerInOut?e.outTalk:null));
       const dateLabel=`<span class="daynum">${dow===6?'Sab':'Dom'} ${d}</span>`;
-      const hourglassInClass=e&&e.hourglassIn==='si'?'hourglass-text-yes':'hourglass-text-no';const hourglassOutClass=e&&e.hourglassOut==='si'?'hourglass-text-yes':'hourglass-text-no';
+      const hourglassInClass=e&&e.hourglassIn==='si'?'hourglass-text-yes':'hourglass-text-no';
+      const hourglassOutClass=e&&e.hourglassOut==='si'?'hourglass-text-yes':'hourglass-text-no';
+      const isEditable=!!(e&&db.entries.some(x=>x.date===iso));
       if(dow===0){
         const inCls=event?'eventday':incoming?'filled':'uncovered incoming-missing';
         const inTalkTitle=incomingTalk?(talk(incomingTalk)?.title||''):'';
         const incomingCong=(e&&(e.inSpeaker?e.inCong:((findOfficialSpeaker(incomingName)||{}).cong||e.outCong)))||'';
-        const inContent=event?`<span>${esc(event)}</span>`:incoming?`<span class="inmark">ENTRATA</span><br><b>${esc(incomingName)}</b>${ratingBadge(incomingName)}<br>Congregazione: ${esc(incomingCong||'da indicare')}${incomingTalk?`<br>Discorso n. ${incomingTalk} – ${esc(inTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'in')}`:'<span class="missing">SCOPERTA – ENTRATA</span>';
-        incomingHtml+=`<div class="day weekend sunday ${inCls} ${hourglassInClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${inContent}</div>${hourglassControl(iso,'in')}${e&&!event&&db.entries.some(x=>x.date===iso)?cancelWeeklyTalkButton(iso,ownSpeakerInOut?'out':'in'):''}</div>`;
+        const primaryIn=e&&e.inSpeaker?`<span class="inmark">ENTRATA</span><br><b>${esc(e.inSpeaker)}</b>${ratingBadge(e.inSpeaker)}<br>Congregazione: ${esc(e.inCong||'da indicare')}${e.inTalk?`<br>Discorso n. ${e.inTalk} – ${esc(talk(e.inTalk)?.title||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}`:ownSpeakerInOut?`<span class="inmark">ENTRATA</span><br><b>${esc(incomingName)}</b>${ratingBadge(incomingName)}<br>Congregazione: ${esc(incomingCong||'da indicare')}${incomingTalk?`<br>Discorso n. ${incomingTalk} – ${esc(inTalkTitle||'tema non indicato')}`:''}`:'';
+        const inContent=event?`<span>${esc(event)}</span>`:incoming?`${primaryIn}${renderExtraAssignments(e,'in')}`:'<span class="missing">SCOPERTA – ENTRATA</span>';
+        incomingHtml+=`<div class="day weekend sunday ${inCls} ${hourglassInClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${inContent}</div>${hourglassControl(iso,'in')}${isEditable&&!event&&incoming?cancelWeeklyTalkButton(iso,ownSpeakerInOut&&!e.inSpeaker?'out':'in'):''}</div>`;
       }
       const outCls=event?'eventday':outgoing?'filled':'';
-      const outTalkTitle=e&&e.outTalk?(talk(e.outTalk)?.title||''):'';
-      const outContent=outgoing?`${event?`<span>${esc(event)}</span><br>`:''}<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(outTalkTitle||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}${renderExtraAssignments(e,'out')}`:event?`<span>${esc(event)}</span>`:'<span class="muted">Nessuna uscita</span>';
-      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}${e&&!event&&outgoing&&db.entries.some(x=>x.date===iso)?cancelWeeklyTalkButton(iso,'out'):''}</div>`;
+      const primaryOut=e&&e.outSpeaker?`<span class="outmark">USCITA</span><br><b>${esc(e.outSpeaker)}</b>${ratingBadge(e.outSpeaker)}<br>Congregazione: ${esc(e.outCong||'da indicare')}${e.outTalk?`<br>Discorso n. ${e.outTalk} – ${esc(talk(e.outTalk)?.title||'tema non indicato')}`:'<br>Numero e tema: da assegnare'}`:outgoing?'<span class="outmark">USCITA</span>':'';
+      const outContent=event?`<span>${esc(event)}</span>`:outgoing?`${primaryOut}${renderExtraAssignments(e,'out')}`:'<span class="muted">Nessuna uscita</span>';
+      outgoingHtml+=`<div class="day weekend ${dow===6?'saturday':'sunday'} ${outCls} ${hourglassOutClass}" onclick="calendarDateClick('${iso}')">${dateLabel}<div class="daycontent">${outContent}</div>${hourglassControl(iso,'out')}${isEditable&&!event&&outgoing?cancelWeeklyTalkButton(iso,'out'):''}</div>`;
     }
     out+=`<div class="month"><h3>${months[mo]} ${y}</h3><div class="monthgrid"><section class="calendar-column incoming-column"><div class="dayhead">ENTRATE · SOLO DOMENICA</div>${incomingHtml||'<div class="muted">Nessuna domenica</div>'}</section><section class="calendar-column outgoing-column"><div class="dayhead">USCITE · SABATO E DOMENICA</div>${outgoingHtml||'<div class="muted">Nessun weekend</div>'}</section></div></div>`;
   }
   document.getElementById('calendarList').innerHTML=out;
 }
 function cancelWeeklyTalkButton(date,direction){
- return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px" onclick="event.stopPropagation();cancelWeeklyTalk('${date}','${direction}')">Annulla discorso</button>`;
+ return `<button type="button" class="btn danger" style="font-size:10px;padding:4px 7px;margin-top:6px;position:relative;z-index:2" onclick="cancelWeeklyTalk(event,'${date}','${direction}')">Annulla discorso</button>`;
 }
-function cancelWeeklyTalk(date,direction){
+function cancelWeeklyTalk(ev,date,direction){
+  if(ev){ev.preventDefault();ev.stopPropagation();}
   const entry=db.entries.find(e=>e.date===date);
-  if(!entry)return;
-  const side=direction==='out'?'uscita':'entrata';
+  if(!entry){alert('Questa programmazione non è modificabile: non è presente tra le date attive.');return;}
+  const extras=(entry.extraAssignments||[]).filter(a=>a.direction===direction);
   const speaker=direction==='out'?entry.outSpeaker:entry.inSpeaker;
   const number=direction==='out'?entry.outTalk:entry.inTalk;
-  const extras=(entry.extraAssignments||[]).filter(a=>a.direction===direction);
-  const extraLabel=extras.map(a=>a.talk?'n. '+a.talk:a.speaker).filter(Boolean).join(', ');
-  const label=number?'discorso n. '+number:speaker||extraLabel||'programmazione';
-  if(!confirm('Vuoi annullare '+side+' ('+label+') del '+fmt(date)+'? La data e l’eventuale altra programmazione resteranno.'))return;
-  if(direction==='out'){entry.outSpeaker='';entry.outCong='';entry.outTalk=null;}
-  else{entry.inSpeaker='';entry.inCong='';entry.inTalk=null;}
-  // Rimuove anche eventuali assegnazioni aggiuntive nella stessa direzione.
+  const label=[number?'discorso n. '+number:'',speaker||'',...extras.map(a=>(a.talk?'n. '+a.talk+' ':'')+(a.speaker||''))].filter(Boolean).join(' / ')||'programmazione';
+  if(!window.confirm('Vuoi annullare '+(direction==='out'?'l’uscita':'l’entrata')+' ('+label+') del '+fmt(date)+'? La data e l’eventuale altra direzione resteranno.'))return;
+  if(direction==='out'){
+    entry.outSpeaker='';entry.outCong='';entry.outTalk=null;
+  }else{
+    entry.inSpeaker='';entry.inCong='';entry.inTalk=null;
+  }
   entry.extraAssignments=(entry.extraAssignments||[]).filter(a=>a.direction!==direction);
+  // Salva una data di aggiornamento per evitare che una copia meno recente prevalga nel cloud.
+  entry.updatedAt=Date.now();
   save();
- }
+  cloudMessage(cloudReady?'Cloud: annullamento in sincronizzazione':'Cloud: modifica salvata sul dispositivo');
+}
 function calendarDateClick(date){
   const existing=db.entries.find(e=>e.date===date);
   if(existing){editEntry(existing.id);return;}
