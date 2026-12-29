@@ -580,7 +580,8 @@ function renderReactivationTasks(){
  document.getElementById('reactivationTasks').innerHTML=done?'<div class="tag green">Nessuna riattivazione in sospeso per questo aggiornamento.</div>':'<div class="alert '+(today>=taskDate?'bad':'')+'"><b>Discorso 108 – Possiamo affrontare il futuro con fiducia!</b><br>Il S-147 di dicembre 2026 dice di non pronunciarlo da gennaio a settembre 2027. Ricordarsi di riattivarlo dal <b>1° ottobre 2027</b>.<br><span class="muted">Stato: '+status+'</span><div style="margin-top:10px">'+action+'</div></div>';
 }
 function renderReactivationTask123(){
-  const today=new Date().toISOString().slice(0,10);
+  const now=new Date();
+  const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
   const scheduled=(db.entries||[]).filter(e=>{
     if(!e||!e.date)return false;
     return Number(e.outTalk)===123||Number(e.inTalk)===123||
@@ -589,10 +590,7 @@ function renderReactivationTask123(){
   // La programmazione conferma la pronuncia: il promemoria scompare dal giorno successivo.
   const alreadyPronounced=scheduled.some(d=>d<today);
   const pendingDate=scheduled.filter(d=>d>=today).sort()[0]||'';
-  if(alreadyPronounced){
-    document.getElementById('reactivationTasks').insertAdjacentHTML('beforeend','');
-    return;
-  }
+  if(alreadyPronounced)return;
   const html='<div class="alert" style="margin-top:10px"><b>Discorso 123 – Perché i veri cristiani devono essere diversi?</b><br>'+
     (pendingDate?'In programma il <b>'+fmt(pendingDate)+'</b>. Il promemoria scomparirà automaticamente dal giorno successivo.':'Da programmare: ricordarsi di inserire il discorso n. 123 nella programmazione.')+
     '</div>';
