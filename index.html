@@ -682,17 +682,57 @@ function renderExtraAssignments(e,direction){
   return `<div style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--line)"><b>${esc(a.speaker||'Oratore da indicare')}</b>${ratingBadge(a.speaker)}<br>Congregazione: ${esc(a.cong||'da indicare')}<br>Discorso n. ${a.talk||'—'} – ${esc(title)}</div>`;
  }).join('');
 }
+function toggleQuickScheduleEdit(id){
+ const row=document.getElementById(id);if(row)row.classList.toggle('hidden');
+}
+function saveQuickScheduleEdit(sourceType,sourceIndex,slot,extraIndex){
+ const entry=(sourceType==='history'?db.history:db.entries)[sourceIndex];if(!entry)return;
+ const key='qe_'+sourceType+'_'+sourceIndex+'_'+slot+'_'+extraIndex;
+ const date=document.getElementById(key+'_date')?.value||'';
+ const speaker=document.getElementById(key+'_speaker')?.value.trim()||'';
+ const talkNumber=Number(document.getElementById(key+'_talk')?.value)||null;
+ if(!date){alert('Inserisci una data valida.');return;}
+ if(slot==='extra'){
+  const assignment=(entry.extraAssignments||[])[extraIndex];if(!assignment)return;
+  assignment.speaker=speaker;assignment.talk=talkNumber;
+ }else if(slot==='in'){
+  entry.inSpeaker=speaker;entry.inTalk=talkNumber;
+ }else{
+  entry.outSpeaker=speaker;entry.outTalk=talkNumber;
+ }
+ entry.date=date;entry.updatedAt=Date.now();save();renderSpeakerScheduleSearch();
+}
 function renderSpeakerScheduleSearch(){
  const input=document.getElementById('scheduleSpeakerSearch');const box=document.getElementById('speakerScheduleResults');if(!input||!box)return;
  const query=normalizeSpeakerName(input.value||'');if(!query){box.innerHTML='<div class="empty">Inserisci il nome di un oratore per visualizzare le programmazioni.</div>';return;}
  const selectedYear=document.getElementById('scheduleSpeakerYear')?.value||'all';
- const records=[];const all=[...(db.history||[]),...(db.entries||[])];
- const add=(e,direction,name,number,cong)=>{if(!name||!e.date)return;const normalized=normalizeSpeakerName(name);if(!normalized.includes(query))return;const date=String(e.date).slice(0,10);if(selectedYear!=='all'&&date.slice(0,4)!==selectedYear)return;records.push({date,direction,name,number:Number(number)||null,cong:cong||'',title:number?(talk(number)?.title||'tema non presente in archivio'):'Discorso non assegnato'});};
- all.forEach(e=>{add(e,'in',e.inSpeaker,e.inTalk,e.inCong);add(e,'out',e.outSpeaker,e.outTalk,e.outCong);(e.extraAssignments||[]).forEach(a=>add(e,a.direction==='in'?'in':'out',a.speaker,a.talk,a.cong));});
+ const records=[];
+ const add=(e,direction,name,number,cong,sourceType,sourceIndex,slot,extraIndex)=>{
+  if(!name||!e.date)return;const normalized=normalizeSpeakerName(name);if(!normalized.includes(query))return;
+  const date=String(e.date).slice(0,10);if(selectedYear!=='all'&&date.slice(0,4)!==selectedYear)return;
+  records.push({date,direction,name,number:Number(number)||null,cong:cong||'',title:number?(talk(number)?.title||'tema non presente in archivio'):'Discorso non assegnato',sourceType,sourceIndex,slot,extraIndex});
+ };
+ ['history','entries'].forEach(sourceType=>{
+  (db[sourceType]||[]).forEach((e,sourceIndex)=>{
+   add(e,'in',e.inSpeaker,e.inTalk,e.inCong,sourceType,sourceIndex,'in',-1);
+   add(e,'out',e.outSpeaker,e.outTalk,e.outCong,sourceType,sourceIndex,'out',-1);
+   (e.extraAssignments||[]).forEach((x,extraIndex)=>add(e,x.direction==='in'?'in':'out',x.speaker,x.talk,x.cong,sourceType,sourceIndex,'extra',extraIndex));
+  });
+ });
  const seen=new Set();const unique=records.filter(r=>{const key=[r.date,r.direction,normalizeSpeakerName(r.name),r.number||'',normalizeSpeakerName(r.cong)].join('|');if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>a.date.localeCompare(b.date)||a.direction.localeCompare(b.direction));
  if(!unique.length){box.innerHTML='<div class="empty">Nessuna programmazione trovata per “'+esc(input.value.trim())+'”. Verifica il nome oppure prova con il cognome.</div>';return;}
- const renderGroup=(direction,label)=>{const rows=unique.filter(r=>r.direction===direction);if(!rows.length)return '';return '<h3 style="font-size:15px;margin:14px 0 6px">'+label+' ('+rows.length+')</h3><table><tr><th>Data</th><th>Oratore</th><th>Discorso</th><th>Congregazione</th></tr>'+rows.map(r=>'<tr><td>'+esc(formatTalkDate(r.date))+'</td><td>'+esc(r.name)+'</td><td>'+(r.number?'N. '+r.number+' – ':'')+esc(r.title)+'</td><td>'+esc(r.cong||'—')+'</td></tr>').join('')+'</table>';};
+ const talkOptions='<option value="">— Nessun discorso —</option>'+db.talks.map(t=>'<option value="'+t.n+'">'+t.n+' – '+esc(t.title)+'</option>').join('');
+ const renderGroup=(direction,label)=>{
+  const rows=unique.filter(r=>r.direction===direction);if(!rows.length)return '';
+  return '<h3 style="font-size:15px;margin:14px 0 6px">'+label+' ('+rows.length+')</h3><table><tr><th>Data</th><th>Oratore</th><th>Discorso</th><th>Congregazione</th><th>Modifica</th></tr>'+
+  rows.map(r=>{
+   const id='qe_'+r.sourceType+'_'+r.sourceIndex+'_'+r.slot+'_'+r.extraIndex;
+   const editor='<tr id="'+id+'" class="hidden"><td colspan="5"><div class="row" style="align-items:end;gap:8px"><div class="field"><label>Data</label><input id="'+id+'_date" type="date" value="'+esc(r.date)+'"></div><div class="field"><label>Oratore</label><input id="'+id+'_speaker" list="speakerOptions" value="'+esc(r.name)+'"></div><div class="field"><label>Discorso</label><select id="'+id+'_talk">'+talkOptions+'</select></div><button class="btn primary" onclick="saveQuickScheduleEdit(\''+r.sourceType+'\','+r.sourceIndex+',\''+r.slot+'\','+r.extraIndex+')">Salva</button><button class="btn" onclick="toggleQuickScheduleEdit(\''+id+'\')">Chiudi</button></div></td></tr>';
+   return '<tr><td>'+esc(formatTalkDate(r.date))+'</td><td>'+esc(r.name)+'</td><td>'+(r.number?'N. '+r.number+' – ':'')+esc(r.title)+'</td><td>'+esc(r.cong||'—')+'</td><td><button class="btn" onclick="toggleQuickScheduleEdit(\''+id+'\')">Modifica</button></td></tr>'+editor;
+  }).join('')+'</table>';
+ };
  box.innerHTML=renderGroup('in','Oratore in entrata')+renderGroup('out','Oratore in uscita');
+ unique.forEach(r=>{const id='qe_'+r.sourceType+'_'+r.sourceIndex+'_'+r.slot+'_'+r.extraIndex;const select=document.getElementById(id+'_talk');if(select)select.value=r.number?String(r.number):'';});
 }
 function renderCalendar(){
   const y=+document.getElementById('yearSelect').value;
