@@ -499,22 +499,42 @@ function filterRatingSpeakers(){
  if(matches.some(sp=>sp.name===selected))select.value=selected;
 }
 const lastSpokenByTalk={"1":"2026-09-20","2":"2025-01-11","3":"2026-02-08","4":"2026-07-26","5":"2026-10-25","6":"2018-01-19","7":"2026-04-19","8":"2024-03-03","9":"2025-11-15","10":"2025-02-22","11":"2024-10-13","12":"2021-03-13","13":"2025-05-10","14":"2023-05-07","15":"2026-12-20","16":"2026-03-22","17":"2024-03-31","18":"2022-06-25","19":"2023-12-31","21":"2023-05-21","22":"2026-11-29","23":"2024-07-07","24":"2026-09-13","25":"2025-07-05","26":"2024-12-22","27":"2026-02-08","28":"2023-02-12","29":"2026-07-12","30":"2025-08-09","31":"2023-01-08","32":"2023-05-28","33":"2026-07-19","35":"2026-08-23","36":"2026-01-11","37":"2025-03-01","38":"2026-04-26","39":"2023-11-05","40":"2023-09-10","41":"2022-12-10","42":"2021-01-30","43":"2022-02-05","44":"2024-08-04","45":"2022-03-26","46":"2026-11-01","48":"2025-02-08","49":"2024-03-03","50":"2024-01-21","51":"2026-04-05","52":"2026-05-24","53":"2026-12-20","54":"2024-09-29","55":"2026-12-27","56":"2025-01-04","57":"2023-10-29","58":"2024-08-18","59":"2020-12-06","60":"2026-08-16","61":"2023-10-15","62":"2026-11-08","63":"2023-06-18","64":"2024-09-01","65":"2025-12-13","66":"2025-08-23","67":"2026-05-10","68":"2023-10-22","69":"2026-02-01","70":"2018-10-26","71":"2025-08-02","72":"2026-11-15","73":"2026-11-01","74":"2026-09-20","75":"2026-11-22","76":"2025-11-22","77":"2026-06-14","78":"2025-03-08","79":"2024-11-03","80":"2025-12-06","84":"2020-08-16","86":"2022-09-10","87":"2026-05-03","88":"2026-03-15","89":"2023-07-23","90":"2023-08-13","91":"2022-12-31","92":"2026-01-04","93":"2023-01-22","94":"2026-07-19","97":"2026-02-15","98":"2022-11-26","99":"2023-01-29","100":"2024-05-26","101":"2025-05-03","102":"2025-06-28","103":"2025-08-16","104":"2025-03-22","105":"2025-05-17","106":"2026-01-18","107":"2025-07-12","108":"2026-09-27","109":"2019-02-10","110":"2022-12-17","111":"2021-01-23","112":"2022-12-24","113":"2024-01-28","114":"2024-10-27","115":"2019-09-15","116":"2024-08-11","117":"2026-02-08","118":"2024-12-15","119":"2023-07-30","120":"2026-02-22","121":"2023-09-17","122":"2023-06-11","123":"2021-02-06","124":"2026-08-02","126":"2025-08-30","128":"2025-10-18","130":"2023-04-09","132":"2022-05-28","133":"2023-12-17","137":"2025-11-01","139":"2026-10-04","140":"2026-10-18","142":"2026-03-08","143":"2024-03-10","144":"2026-06-28","146":"2025-01-25","147":"2025-02-01","149":"2026-12-06","150":"2025-01-04","151":"2024-08-25","152":"2021-06-05","153":"2026-06-14","154":"2022-11-19","155":"2020-03-22","156":"2021-12-11","157":"2026-10-04","158":"2026-05-10","159":"2026-12-27","160":"2026-08-09","162":"2022-09-17","163":"2023-08-13","164":"2025-01-18","165":"2026-11-15","166":"2024-12-01","167":"2025-07-26","168":"2024-06-09","169":"2023-03-12","170":"2026-11-29","171":"2024-06-02","172":"2024-09-22","173":"2023-09-24","174":"2024-11-24","175":"2025-05-31","176":"2023-07-02","177":"2026-03-08","178":"2024-01-14","179":"2026-08-30","180":"2023-12-10","181":"2024-02-18","182":"2026-07-05","183":"2026-05-31","184":"2025-10-11","185":"2026-07-26","186":"2026-06-21","187":"2024-06-16","188":"2025-10-25","189":"2025-08-09","190":"2024-02-11","191":"2025-06-14","192":"2026-09-06","193":"2025-06-21","194":"2026-02-01"};
-function updateLastSpoken(dir){const field=dir==='out2'?'out2':dir;const el=document.getElementById(field+'Talk'),out=document.getElementById(field+'LastSpoken');if(!el||!out)return;const iso=lastSpokenByTalk[String(el.value||'')];if(!el.value){out.textContent='Ultima data di pronuncia: seleziona un discorso.';return;}if(!iso){out.textContent='Ultima data di pronuncia: nessuna registrazione nello storico Excel 2018-2026.';return;}const a=iso.split('-');out.textContent='Ultima data di pronuncia: '+a[2]+'/'+a[1]+'/'+a[0]+' (storico Excel 2018-2026).';}
-function latestTalkDate(n){
- const dates=[];
- const base=lastSpokenByTalk[String(n)];
- if(base)dates.push(base);
- // Comprende sia le pronunce nello storico sia tutte le programmazioni,
- // anche future e assegnate al secondo oratore in uscita.
+function parseTalkDateToIso(value){
+ const raw=String(value||'').trim();
+ if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
+ const p=raw.split('/');
+ if(p.length===3&&/^\d{1,2}$/.test(p[0])&&/^\d{1,2}$/.test(p[1])&&/^\d{4}$/.test(p[2]))return p[2]+'-'+p[1].padStart(2,'0')+'-'+p[0].padStart(2,'0');
+ return '';
+}
+function incomingTalkDates(n){
+ const number=Number(n),dates=[],t=talk(number);
+ // Il riepilogo del foglio N° Discorsi è la base storica; le programmazioni
+ // aggiungono soltanto le ENTRATE. Le USCITE da Mariano Comense Ovest non contano.
+ Object.values(t&&t.dates||{}).forEach(value=>{const d=parseTalkDateToIso(value);if(d)dates.push(d);});
  [...(db.history||[]),...(db.entries||[])].forEach(e=>{
   if(!e||!e.date)return;
-  const date=String(e.date).slice(0,10);
-  if(Number(e.outTalk)===Number(n)||Number(e.inTalk)===Number(n))dates.push(date);
+  const date=parseTalkDateToIso(e.date);
+  if(!date)return;
+  if(Number(e.inTalk)===number)dates.push(date);
   (e.extraAssignments||[]).forEach(a=>{
-   if(Number(a.talk)===Number(n))dates.push(date);
+   if(a.direction==='in'&&Number(a.talk)===number)dates.push(date);
   });
  });
- return dates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop()||'';
+ return [...new Set(dates)].sort();
+}
+function updateLastSpoken(dir){
+ const field=dir==='out2'?'out2':dir,el=document.getElementById(field+'Talk'),out=document.getElementById(field+'LastSpoken');
+ if(!el||!out)return;
+ if(dir==='out'||dir==='out2'){
+  out.textContent='Nessun controllo delle ripetizioni per i discorsi in uscita.';
+  return;
+ }
+ if(!el.value){out.textContent='Ultima data di pronuncia in entrata a Mariano Comense Ovest: seleziona un discorso.';return;}
+ const iso=latestTalkDate(el.value);
+ out.textContent=iso?'Ultima pronuncia in entrata a Mariano Comense Ovest: '+formatTalkDate(iso)+'.':'Nessuna pronuncia in entrata registrata per questo discorso.';
+}
+function latestTalkDate(n){
+ return incomingTalkDates(n).pop()||'';
 }
 function formatTalkDate(iso){if(!iso)return '—';const a=iso.split('-');return a[2]+'/'+a[1]+'/'+a[0];}
 function selectedSpeaker(dir){const name=document.getElementById(dir==='out'?'outName':'inName').value;return db.speakers.find(s=>s.name===name);}
@@ -924,11 +944,7 @@ function deleteEntry(id){if(confirm('Eliminare questa programmazione?')){db.entr
 function showAllYear(){renderCalendar()}
 function talkAvailabilityStatus(t){const b=db.blocked.find(x=>Number(x.n)===Number(t.n));if(Number(t.n)===118)return "expired";if(t.blocked)return "deleted";return b?(b.status==="suspended"?"suspended":"deleted"):"available"}
 function talkDatesForYear(n,year){
- const dates=[];const t=talk(n);if(t&&t.dates&&t.dates[String(year)])dates.push(String(t.dates[String(year)]));
- const now=new Date();now.setHours(0,0,0,0);const today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
- [...(db.history||[]),...(db.entries||[])].forEach(e=>{if(!e||!e.date||String(e.date).slice(0,4)!==String(year)||String(e.date).slice(0,10)>today)return;if(Number(e.outTalk)===Number(n)||Number(e.inTalk)===Number(n))dates.push(String(e.date).slice(0,10));(e.extraAssignments||[]).forEach(x=>{if(Number(x.talk)===Number(n))dates.push(String(e.date).slice(0,10));});});
- const iso=dates.map(d=>{if(/^\d{4}-\d{2}-\d{2}$/.test(d))return d;const p=d.split("/");return p.length===3?p[2]+"-"+p[1].padStart(2,"0")+"-"+p[0].padStart(2,"0"):"";}).filter(d=>d&&d.slice(0,4)===String(year));
- return iso.sort().pop()||"";
+ return incomingTalkDates(n).filter(d=>d.slice(0,4)===String(year)).pop()||"";
 }
 function nextTalkProgramming(n){
  const now=new Date();now.setHours(0,0,0,0);const today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");const dates=[];
