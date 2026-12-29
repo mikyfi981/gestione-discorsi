@@ -948,7 +948,11 @@ function talkDatesForYear(n,year){
 }
 function nextTalkProgramming(n){
  const now=new Date();now.setHours(0,0,0,0);const today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");const dates=[];
- (db.entries||[]).forEach(e=>{if(!e||!e.date||String(e.date).slice(0,10)<=today)return;if(Number(e.outTalk)===Number(n)||Number(e.inTalk)===Number(n))dates.push(String(e.date).slice(0,10));(e.extraAssignments||[]).forEach(x=>{if(Number(x.talk)===Number(n))dates.push(String(e.date).slice(0,10));});});
+ (db.entries||[]).forEach(e=>{
+  if(!e||!e.date||String(e.date).slice(0,10)<=today)return;
+  if(Number(e.inTalk)===Number(n))dates.push(String(e.date).slice(0,10));
+  (e.extraAssignments||[]).forEach(x=>{if(x.direction==='in'&&Number(x.talk)===Number(n))dates.push(String(e.date).slice(0,10));});
+ });
  return dates.sort()[0]||"";
 }
 function renderTalks(){let q=(document.getElementById('talkSearch').value||'').toLowerCase();let arr=db.talks.filter(t=>String(t.n).includes(q)||t.title.toLowerCase().includes(q));document.getElementById('talkTable').innerHTML=`<table><tr><th>N.</th><th>Titolo</th><th>Ultima data 2025</th><th>Ultima data 2026</th><th>Ultima data 2027</th><th>Prossima programmazione</th><th>Stato</th></tr>${arr.slice(0,300).map(t=>{const status=talkAvailabilityStatus(t),rowClass=status==="deleted"?"talk-deleted":status==="suspended"?"talk-suspended":status==="expired"?"talk-expired":"";const label=status==="deleted"?'<span class="tag red">Eliminato</span>':status==="suspended"?'<span class="tag amber">Temporaneamente sospeso</span>':status==="expired"?'<span class="tag amber">Non utilizzabile dal 02/05/2026</span>':'<span class="tag green">Disponibile</span>';return `<tr class="${rowClass}"><td>${t.n}</td><td>${esc(t.title)}</td><td>${esc(formatTalkDate(talkDatesForYear(t.n,2025)))}</td><td>${esc(formatTalkDate(talkDatesForYear(t.n,2026)))}</td><td>${esc(formatTalkDate(talkDatesForYear(t.n,2027)))}</td><td>${esc(formatTalkDate(nextTalkProgramming(t.n)))}</td><td>${label}</td></tr>`}).join('')}</table>`}
